@@ -2,7 +2,8 @@
 
 Live vessel risk scoring: ingest AIS and context signals, score each vessel, stream the results to a map.
 
-So far the stack starts three services and a database, and the home page shows whether they are up. No vessel data yet.
+The stack fills the database with vessel positions: simulated by default, or live from Digitraffic. The home page only
+shows whether the services are up. There is no map yet.
 See [docs/PROGRESS.md](docs/PROGRESS.md) for status and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design.
 
 ## Quick start
@@ -31,6 +32,8 @@ Running start again is safe: it rebuilds what changed and keeps the data. Everyt
 
 The first start creates `.env` from `.env.example`. Edit `.env` to change ports or add keys, then run start again.
 
+- **Vessel data:** `AIS_PROVIDER` is `simulator` (offline), `replay` or `digitraffic` (live, Finland). Set your team name in
+  `DIGITRAFFIC_USER` first. See [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md).
 - **Port already in use:** start names the program that uses it. Stop that program, or change the port in `.env`.
 - **Changed `POSTGRES_PASSWORD`:** the database keeps its first password, so run reset. This deletes the data.
 

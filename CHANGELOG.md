@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Phase 3: AIS ingest with simulator, replay and Digitraffic providers, Finnish port calls, voyage tracking, provider
+  status and an hourly purge of old positions. The simulator is the default and needs no network.
+- Settings: `REPLAY_SPEED`, `RECORD_REPLAY`, `DATALASTIC_API_KEY`. `AIS_PROVIDER`, `SIM_SPEEDUP` and `DIGITRAFFIC_USER`
+  are now used.
 - Phase 2: database schema (14 tables) with `data_origin` checks, change history in `audit_log`, position purge function,
   read-only roles and demo seed data.
 - `LIQUIBASE_CONTEXTS` setting. Remove `demo` from it to start without demo data.

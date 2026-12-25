@@ -1,7 +1,7 @@
 # Architecture
 
-Status: the services, their health checks and the startup scripts exist. Ingest, scoring and streaming are still design
-only; see [PROGRESS.md](PROGRESS.md).
+Status: the services, the startup scripts, the database and AIS ingest exist. Scoring, streaming and the map are still
+design only; see [PROGRESS.md](PROGRESS.md).
 
 ## Services
 
@@ -67,15 +67,38 @@ Seen in live responses on 2026-12-25 from `meri.digitraffic.fi/api/ais/v1/locati
 | Raw field | Handling |
 |---|---|
 | `draught: 50` | Tenths of a metre, so 5.0 m |
-| `eta: 836446` | Packed AIS bits (month, day, hour, minute). No year, so infer the nearest plausible one |
+| `eta: 836446` | Packed AIS bits (month, day, hour, minute). No year, so take the one nearest to the message time |
 | `destination: "EGDAM"`, `"SE HAH"` | Free text typed by the crew. Best-effort match to a UN/LOCODE, otherwise null |
 | `referencePointA` + `referencePointB` | Vessel length in metres |
 | `timestampExternal` (locations) | Epoch milliseconds. The field called `timestamp` is only the second of the minute |
 
-AIS "not available" values (sog 102.3, cog 360, lat 91, lon 181) become null, or the row is rejected when it has no position.
+AIS "not available" values (sog 102.3, cog 360, heading 511) become null. A report without a position (lat 91, lon 181) is
+dropped.
 
-Start with REST polling through `RestClient`, which needs no extra dependency. Digitraffic also offers MQTT
-(`wss://meri.digitraffic.fi:443/mqtt`, topics `vessels-v2/<mmsi>/location` and `/metadata`). Move to it if polling is too slow.
+Backend loads the current state over REST once, then receives changes over MQTT. Endpoints, limits and licence:
+[DATA_SOURCES.md](DATA_SOURCES.md).
+
+### How ingest works
+
+`com.shipradar.ingest` has one `AisProvider` per source. `AIS_PROVIDER` selects them.
+
+1. A provider converts its format to `PositionReport` and `VesselStatic`, and hands them to an `AisSink`. It never waits:
+   when the queue is full, messages are dropped and counted in the log.
+2. Every 2 seconds `IngestService` normalises the batch, skips positions already stored (`mmsi`, `ts`), and writes
+   positions, vessels, voyages and `data_source_status` in one transaction, with `ingest` as audit actor.
+3. After the commit it publishes `PositionsUpdated`, which scoring and streaming will use.
+
+If the database is unavailable, the batch goes back into the queue.
+
+**Voyages:** `ingest/destinations.properties` maps destination text to the 12 known ports. Unknown text gives no voyage. A
+voyage becomes `ARRIVED` when the vessel is slower than 0.5 knots within 5 km of the port or inside its anchorage, so
+waiting at anchor counts as arrived. A vessel already lying in port when first seen gets no voyage, because its arrival
+time is unknown. A voyage becomes `UNKNOWN` when the destination changes before arrival.
+
+**Simulator:** vessels move `SIM_SPEEDUP` times faster than the speed they report, so use the reported `sog`, not the
+distance between two positions, for anything about speed. Incidents: a slowdown to 3 knots near Bab el-Mandeb, three
+vessels waiting off Nhava Sheva, and a 40-minute AIS gap every 2 hours. It fills in the last 2 hours and 42 minutes at
+the start, so all of them are visible at once.
 
 ## Running locally
 
@@ -126,7 +149,8 @@ ml is an enhancement, never a requirement: the map, the stream and the scores ke
 | `SYNTHETIC` | Generated, for example for training or empty states | yes |
 
 1. The column is NOT NULL, has a CHECK constraint and has no default. A writer that forgets it fails.
-2. The ingest adapter sets the origin. It never changes afterwards.
+2. The ingest adapter sets the origin. It never changes afterwards, except in `vessel`, which shows the origin of its
+   latest data.
 3. A derived record takes the least-real origin among its inputs, in the order of the table above, `SYNTHETIC` being the
    least real. One simulated input is enough to make a score `SIMULATED`. The two live
    values rank equally: a score whose inputs are all live keeps the origin of its vessel position.
@@ -144,7 +168,7 @@ Tables are listed in [SCHEMA.md](SCHEMA.md), and the origin of the seed data in 
 - **Audit:** `fn_audit` copies changes to `voyage`, `port`, `chokepoint`, `app_config` and the meaningful fields of `vessel`
   into `audit_log`. Backend sets the actor at the start of each writing transaction. Changes made outside backend are
   logged under the database user.
-- **Retention:** `fn_purge_old_positions(hours)` trims `vessel_position`, 48 hours by default. Nothing calls it yet.
+- **Retention:** `fn_purge_old_positions(hours)` trims `vessel_position`, 48 hours by default. Backend calls it every hour.
 - **Read-only roles:** `ml_reader` and `app_readonly` exist without login or grants. Their phases add both. A session can
   turn `default_transaction_read_only` off, so grant these roles nothing but SELECT.
 

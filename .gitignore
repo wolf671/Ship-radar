@@ -19,6 +19,9 @@ dist/
 .angular/
 coverage/
 
+# Recorded live messages
+data/replay/recorded-*.jsonl
+
 # Logs, IDE, OS
 *.log
 .idea/

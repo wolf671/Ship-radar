@@ -2,6 +2,19 @@
 
 ## Done
 
+**Phase 3: AIS ingest (2026-12-25).** Backend fills the database with positions, vessels, voyages and port calls.
+- Providers: simulator (default, works offline), replay, Digitraffic (MQTT and REST) and a Datalastic placeholder.
+- Normalisation, batches every 2 seconds, voyage tracking, provider status and an hourly purge. See
+  [ARCHITECTURE.md](ARCHITECTURE.md) and [DATA_SOURCES.md](DATA_SOURCES.md).
+- Checked live: 825 vessels and 130 port calls within 2 minutes, and a reconnect after the network was cut.
+
+Differences from the phase brief:
+- The ETA year is the one nearest to the message time, not the next occurrence. Reason in DATA_SOURCES.md.
+- `sog` 102.2 also becomes null. `VesselStatic` has a width.
+- The AIS gap lasts 40 real minutes. The simulator fills in recent history when it starts.
+- Replay gives messages current timestamps, and cannot run together with Digitraffic.
+- Port calls run only with Digitraffic, and names of ship masters are not stored.
+
 **Phase 2: schema, Liquibase, audit, seed (2026-12-25).** The database is ready. No endpoint uses it yet.
 - 14 tables, listed in [SCHEMA.md](SCHEMA.md), which `scripts/schema-doc.sh` generates.
 - `audit_log` records who changed what. `Actor.runAs(name, ...)` sets the name, `system` by default.
@@ -32,8 +45,8 @@ Differences from the phase brief:
 
 ## Next (proposed order)
 
-1. Ingest: the simulator and replay adapters, then Digitraffic behind the same port, then `/vessels` and `/stream`.
-   Schedule `fn_purge_old_positions` in the same phase.
+1. API: `/vessels`, `/ports` and `/stream`, and the provider list in `/system/status`. The contract has only `LIVE` and
+   `REPLAY` for `ingestMode`, so it needs a value for the simulator first.
 2. Scoring: rules in ml and backend against a shared fixture, then the ml-down fallback.
 3. Web: map, origin badges, vessel detail, live updates.
 4. Trained model, explanations, news tagging, questions.
@@ -55,6 +68,8 @@ Differences from the phase brief:
 | TypeScript | 6.0.x | 6.0.3 in range, 7.1.2 overall | Angular 22 needs `>=6.0 <6.1` |
 | Vitest | 5.x | 5.1.2 | Angular accepts 4.0.8+ or 5 |
 | Node | 24.15 or later in the 24 line | 24.24.0 | Angular CLI needs `^22.22.3`, `^24.15.0` or `>=26` |
+| Eclipse Paho MQTT v3 | 1.2.5 | 1.2.5 (2020) | No newer release. Works on Java 25. HiveMQ client 1.4.2 is the alternative |
+| searoute | `ml/uv.lock` | 1.7.1 | Only for the route script, not in the ml image |
 | PostgreSQL | 18 | 18.7 | The pinned image ships 18.6. PostgreSQL 19 is out |
 | PostGIS | 3.6 | 3.6.5 | The pinned image ships 3.6.4. PostGIS 3.7 is out |
 
@@ -75,6 +90,9 @@ Docker Hub registry, docs.spring.io. Python versions came from endoflife.date.
 - [ ] Waiting out the full 300 second health timeout. The faster path, a container that exits, was tested.
 - [ ] nginx passing on Server-Sent Events, because `/api/v1/stream` does not exist yet.
 
+- [ ] `RECORD_REPLAY=true` on Linux: the container user may not be allowed to write to `data/replay`.
+- [ ] Digitraffic for longer than a few minutes, including the size of the database after 48 hours.
+
 **Open decisions:**
 - [ ] The LOW / MEDIUM / HIGH thresholds. The rule weights are seeded as `risk.weights`.
 - [ ] Whether IMF PortWatch has terms of its own. Check before any commercial use.
@@ -83,6 +101,9 @@ Docker Hub registry, docs.spring.io. Python versions came from endoflife.date.
 - [ ] Project licence.
 
 **Watch out for:**
+- `DIGITRAFFIC_USER` still says `YourTeam`. Set your team name in `.env` before using live data.
+- After switching `AIS_PROVIDER`, vessels of the old provider stay in the database with their origin. Run reset for a clean start.
+- Most live vessels have no voyage: only 12 ports are known, and destination text is never guessed.
 - No authentication is planned. Keep services bound to localhost.
 - PostgreSQL 18 images keep data in `/var/lib/postgresql/18/docker`, so mount the volume at `/var/lib/postgresql`, not at
   `/var/lib/postgresql/data`.
@@ -101,7 +122,9 @@ Docker Hub registry, docs.spring.io. Python versions came from endoflife.date.
 4. Run start again: it finishes in seconds and recreates nothing.
 5. `docker compose stop ml`: the UI shows ml as down and backend stays up. Start brings ml back.
 6. `docker compose exec db psql -U shipradar -d shipradar -c "select count(*) from port"` returns 12.
-7. stop removes the containers and keeps the data. reset asks first, then deletes the data and starts again.
+7. `select count(*) from vessel_position` grows every 10 seconds, also without internet access.
+8. For live data set `AIS_PROVIDER=digitraffic` in `.env` and run start: over 100 vessels within 2 minutes.
+9. stop removes the containers and keeps the data. reset asks first, then deletes the data and starts again.
 
-Tests and lint: see "Tests" in the [README](../README.md). Expected: ml 1, backend 18 and web 5 tests pass, and contract
+Tests and lint: see "Tests" in the [README](../README.md). Expected: ml 1, backend 57 and web 5 tests pass, and contract
 lint exits with code 0.

@@ -16,7 +16,8 @@ import org.testcontainers.utility.DockerImageName;
 /** The whole application on a real PostGIS database. All tests with this annotation share one container. */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
-@SpringBootTest(properties = "POSTGRES_PASSWORD=unused")
+// No provider: tests write their own data
+@SpringBootTest(properties = {"POSTGRES_PASSWORD=unused", "shipradar.ingest.providers="})
 @AutoConfigureMockMvc
 @Import(DatabaseTest.Database.class)
 public @interface DatabaseTest {
