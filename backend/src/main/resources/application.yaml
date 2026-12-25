@@ -5,6 +5,9 @@ spring:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/${POSTGRES_DB:shipradar}
     username: ${POSTGRES_USER:shipradar}
     password: ${POSTGRES_PASSWORD}
+    hikari:
+      # Requests fail after 5 seconds without a database, instead of hanging for 30
+      connection-timeout: 5000
   liquibase:
     contexts: "${LIQUIBASE_CONTEXTS:default,demo}"
   jpa:
@@ -14,11 +17,8 @@ spring:
   task:
     scheduling:
       pool:
-        # A slow port call request must not hold up the writes every 2 seconds
-        size: 3
-  mvc:
-    problemdetails:
-      enabled: true
+        # A slow port call request or purge must not hold up the writes and stream events every 2 seconds
+        size: 4
 
 management:
   endpoints:
@@ -29,7 +29,12 @@ management:
     health:
       show-components: always
 
+springdoc:
+  default-produces-media-type: application/json
+
 shipradar:
+  system:
+    demo-mode: ${DEMO_MODE:offline}
   ml:
     base-url: ${ML_BASE_URL:http://localhost:8000}
     health-timeout: 2s

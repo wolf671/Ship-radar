@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Phase 4: REST API for vessels, tracks, scores, ports, congestion, chokepoints, top risk and signals, and the live stream
+  `GET /api/v1/stream/vessels`. Errors are problem details that name the invalid parameter.
+- View `v_vessel_latest`, and a test that compares the backend contract with the running API.
+- `GET /api/v1/system/status` also reports the database, the active providers, every data source and `DEMO_MODE`.
 - Phase 3: AIS ingest with simulator, replay and Digitraffic providers, Finnish port calls, voyage tracking, provider
   status and an hourly purge of old positions. The simulator is the default and needs no network.
 - Settings: `REPLAY_SPEED`, `RECORD_REPLAY`, `DATALASTIC_API_KEY`. `AIS_PROVIDER`, `SIM_SPEEDUP` and `DIGITRAFFIC_USER`
@@ -21,6 +25,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `LIVE_OTHER` data origin for live data from providers other than Digitraffic.
 
 ### Changed
+- Backend contract: `/vessels/{mmsi}/scores` replaces `/risk/history`, `/stream/vessels` replaces `/stream`, `/vessels` is
+  paged, the track is GeoJSON, and `ingestMode` is gone. Planned parts are marked `x-planned`.
+- Requests fail after 5 seconds without a database instead of 30.
 - Backend contract: `Port` and `Chokepoint` have a required `source`, and their `dataOrigin` may be null.
 - ml contract: `/health` returns `"status": "ok"` instead of `"UP"`.
 - Backend contract: `SystemStatus` requires only `mlAvailable` until ingest and scoring exist.
+
+### Fixed
+- Backend starts outside Docker with the default data folder.

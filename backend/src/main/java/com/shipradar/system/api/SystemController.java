@@ -1,6 +1,6 @@
 package com.shipradar.system.api;
 
-import com.shipradar.system.application.MlHealthPort;
+import com.shipradar.system.application.SystemStatusService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -9,10 +9,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/system")
 class SystemController {
 
-    private final MlHealthPort mlHealth;
+    private final SystemStatusService service;
 
-    SystemController(MlHealthPort mlHealth) {
-        this.mlHealth = mlHealth;
+    SystemController(SystemStatusService service) {
+        this.service = service;
     }
 
     @GetMapping("/ping")
@@ -22,6 +22,6 @@ class SystemController {
 
     @GetMapping("/status")
     SystemStatusResponse status() {
-        return new SystemStatusResponse(mlHealth.isAvailable());
+        return service.status();
     }
 }

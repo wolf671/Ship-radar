@@ -83,6 +83,8 @@ Do not add Kafka or TimescaleDB.
 ## Contracts
 - `contracts/ml-api.yaml` (snake_case) and `contracts/backend-api.yaml` (camelCase) are the source of truth.
 - Change the contract first, then the code on both sides, in the same slice.
+- `ContractTest` compares the backend contract with the running API. Mark what is not built yet with `x-planned: true`.
+- List vessels through the view `v_vessel_latest`. Never read `vessel_position` without a time limit.
 
 ## Security
 - Secrets only in `.env` (git-ignored). `.env.example` holds names, plus a placeholder

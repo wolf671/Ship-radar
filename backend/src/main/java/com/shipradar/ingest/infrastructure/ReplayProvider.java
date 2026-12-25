@@ -41,7 +41,7 @@ class ReplayProvider implements AisProvider {
     private volatile ProviderHealth health = new ProviderHealth(false, null, null);
 
     ReplayProvider(IngestProperties properties, JsonMapper json) {
-        this.directory = properties.dataDir();
+        this.directory = Path.of(properties.dataDir());
         this.speed = properties.replay().speed();
         this.json = json;
     }

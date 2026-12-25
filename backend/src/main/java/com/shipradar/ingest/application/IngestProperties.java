@@ -7,17 +7,19 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import java.net.URI;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
-/** @param providers names from AIS_PROVIDER, separated by commas. Empty means no ingest. */
+/**
+ * @param providers names from AIS_PROVIDER, separated by commas. Empty means no ingest.
+ * @param dataDir a String, because Spring looks up a relative Path inside the web application instead of on disk
+ */
 @Validated
 @ConfigurationProperties("shipradar.ingest")
 public record IngestProperties(@NotNull List<String> providers, @Min(100) int queueCapacity,
-        @Positive double arrivalRadiusKm, @NotNull Path dataDir, @Valid @NotNull Simulator simulator,
+        @Positive double arrivalRadiusKm, @NotBlank String dataDir, @Valid @NotNull Simulator simulator,
         @Valid @NotNull Replay replay, @Valid @NotNull Digitraffic digitraffic, @NotNull Datalastic datalastic) {
 
     public static final String SIMULATOR = "simulator";

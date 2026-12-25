@@ -68,7 +68,7 @@ class ReplayProviderTest {
     }
 
     private static IngestProperties properties(Path directory, double speed, boolean record) {
-        return new IngestProperties(List.of(), 100, 5, directory, new IngestProperties.Simulator(10, 42),
+        return new IngestProperties(List.of(), 100, 5, directory.toString(), new IngestProperties.Simulator(10, 42),
                 new IngestProperties.Replay(speed, record),
                 new IngestProperties.Digitraffic("test", URI.create("http://localhost"), URI.create("ws://localhost")),
                 new IngestProperties.Datalastic(""));

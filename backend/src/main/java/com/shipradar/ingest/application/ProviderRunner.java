@@ -3,6 +3,7 @@ package com.shipradar.ingest.application;
 import jakarta.annotation.PreDestroy;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -15,7 +16,7 @@ import org.springframework.stereotype.Component;
 
 /** Starts the providers named in AIS_PROVIDER, and stores their errors in data_source_status. */
 @Component
-class ProviderRunner {
+public class ProviderRunner {
 
     private static final Logger log = LoggerFactory.getLogger(ProviderRunner.class);
 
@@ -41,6 +42,13 @@ class ProviderRunner {
     @PreDestroy
     void stop() {
         active.forEach(AisProvider::stop);
+    }
+
+    /** Active providers by name, in the order they start. */
+    public Map<String, ProviderHealth> health() {
+        Map<String, ProviderHealth> health = new LinkedHashMap<>();
+        active.forEach(provider -> health.put(provider.name(), provider.health()));
+        return health;
     }
 
     @Scheduled(fixedDelay = 5, timeUnit = TimeUnit.SECONDS)

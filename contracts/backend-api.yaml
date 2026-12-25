@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: Ship Risk Radar Backend API
-  version: 0.1.0
+  version: 0.2.0
   description: |
-    Endpoints for the web app. Implemented so far: `/api/v1/system/ping` and `/api/v1/system/status`. The others are
-    planned stubs, and each one is refined in the phase that builds it.
+    Endpoints for the web app. Anything marked `x-planned` is not built yet, and is refined in the phase that builds it.
+    `ContractTest` in backend compares everything else with the running API.
 
     Field names are camelCase. Every data record carries `dataOrigin`, and the UI shows a badge for anything other than
     `LIVE_DIGITRAFFIC` and `LIVE_OTHER`. Errors are RFC 9457 problem details.
@@ -20,6 +20,8 @@ tags:
     description: Vessels, tracks and risk
   - name: context
     description: Alerts, ports, chokepoints and news
+  - name: risk
+    description: Risk scores
   - name: ask
     description: Questions in plain language
   - name: stream
@@ -48,7 +50,7 @@ paths:
     get:
       tags: [system]
       operationId: getSystemStatus
-      summary: Ingest mode, provider freshness and ml availability
+      summary: Services, active providers and the last result of every data source
       responses:
         '200':
           description: Current status
@@ -61,11 +63,11 @@ paths:
     get:
       tags: [vessels]
       operationId: listVessels
-      summary: Latest position and risk per vessel
+      summary: Vessels seen in the last 24 hours with their latest position and risk, highest risk first
       parameters:
         - name: bbox
           in: query
-          description: minLon,minLat,maxLon,maxLat
+          description: minLon,minLat,maxLon,maxLat in degrees. minLon above maxLon crosses the 180 degree meridian.
           schema:
             type: array
             minItems: 4
@@ -74,20 +76,43 @@ paths:
               type: number
           style: form
           explode: false
+        - name: origin
+          in: query
+          schema:
+            $ref: '#/components/schemas/DataOrigin'
         - name: riskLevel
           in: query
           schema:
             $ref: '#/components/schemas/RiskLevel'
-        - $ref: '#/components/parameters/Limit'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 2000
+            default: 500
+        - $ref: '#/components/parameters/Offset'
       responses:
         '200':
-          description: Vessels, highest risk first
+          description: One page of vessels
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/VesselSummary'
+                type: object
+                required: [items, total, limit, offset]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/VesselSummary'
+                  total:
+                    type: integer
+                    format: int64
+                    description: Matches on all pages
+                  limit:
+                    type: integer
+                  offset:
+                    type: integer
         '400':
           $ref: '#/components/responses/BadRequest'
 
@@ -112,32 +137,44 @@ paths:
     get:
       tags: [vessels]
       operationId: getVesselTrack
-      summary: Position history, oldest first
+      summary: Position history as GeoJSON, oldest first, at most one point per minute
       parameters:
         - $ref: '#/components/parameters/Mmsi'
-        - $ref: '#/components/parameters/Hours'
+        - name: hours
+          in: query
+          description: How far back to look. Positions are kept for 48 hours.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 48
+            default: 6
       responses:
         '200':
-          description: Positions
+          description: GeoJSON feature
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Position'
+                $ref: '#/components/schemas/TrackFeature'
         '400':
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
 
-  /api/v1/vessels/{mmsi}/risk/history:
+  /api/v1/vessels/{mmsi}/scores:
     get:
       tags: [vessels]
-      operationId: getRiskHistory
-      summary: Risk score history, oldest first
+      operationId: getVesselScores
+      summary: Risk score history, oldest first. At most the newest 2000 scores
       parameters:
         - $ref: '#/components/parameters/Mmsi'
-        - $ref: '#/components/parameters/Hours'
+        - name: hours
+          in: query
+          description: How far back to look
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 168
+            default: 24
       responses:
         '200':
           description: Scores
@@ -153,6 +190,7 @@ paths:
           $ref: '#/components/responses/NotFound'
 
   /api/v1/vessels/{mmsi}/explanation:
+    x-planned: true
     get:
       tags: [vessels]
       operationId: getExplanation
@@ -172,6 +210,7 @@ paths:
           $ref: '#/components/responses/MlUnavailable'
 
   /api/v1/alerts:
+    x-planned: true
     get:
       tags: [context]
       operationId: listAlerts
@@ -205,6 +244,133 @@ paths:
                 items:
                   $ref: '#/components/schemas/Port'
 
+  /api/v1/ports/{locode}:
+    get:
+      tags: [context]
+      operationId: getPort
+      summary: One port with the vessels waiting there
+      parameters:
+        - $ref: '#/components/parameters/Locode'
+      responses:
+        '200':
+          description: Port
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/ports/{locode}/congestion:
+    get:
+      tags: [context]
+      operationId: getPortCongestion
+      summary: Congestion per day, oldest first. Days without data are left out
+      parameters:
+        - $ref: '#/components/parameters/Locode'
+        - name: days
+          in: query
+          description: How far back to look, today included
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 90
+            default: 14
+      responses:
+        '200':
+          description: Days
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CongestionDay'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/risk/top:
+    get:
+      tags: [risk]
+      operationId: listTopRisk
+      summary: Scored vessels with the highest risk
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: locode
+          in: query
+          description: Only vessels currently on a voyage to this port
+          schema:
+            type: string
+            pattern: '^[A-Z]{2}[A-Z2-9]{3}$'
+      responses:
+        '200':
+          description: Vessels, highest risk first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/VesselSummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /api/v1/signals:
+    get:
+      tags: [context]
+      operationId: listSignals
+      summary: Weather, disaster, news, chokepoint and congestion events, newest first
+      parameters:
+        - name: type
+          in: query
+          schema:
+            $ref: '#/components/schemas/SignalType'
+        - name: since
+          in: query
+          description: Only events that started at or after this time. Without it, the last 7 days.
+          schema:
+            type: string
+            format: date-time
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 200
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: One page of events
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total, limit, offset]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Signal'
+                  total:
+                    type: integer
+                    format: int64
+                    description: Matches on all pages
+                  limit:
+                    type: integer
+                  offset:
+                    type: integer
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
   /api/v1/chokepoints:
     get:
       tags: [context]
@@ -221,6 +387,7 @@ paths:
                   $ref: '#/components/schemas/Chokepoint'
 
   /api/v1/news:
+    x-planned: true
     get:
       tags: [context]
       operationId: listNews
@@ -240,6 +407,7 @@ paths:
           $ref: '#/components/responses/BadRequest'
 
   /api/v1/ask:
+    x-planned: true
     post:
       tags: [ask]
       operationId: ask
@@ -277,19 +445,19 @@ paths:
         '503':
           $ref: '#/components/responses/MlUnavailable'
 
-  /api/v1/stream:
+  /api/v1/stream/vessels:
     get:
       tags: [stream]
-      operationId: stream
+      operationId: streamVessels
       summary: Live updates over Server-Sent Events
       description: |
         Event names and the JSON in their `data` field:
-        - `vessel`: `VesselSummary`
-        - `alert`: `Alert`
-        - `status`: `SystemStatus`
-        - `heartbeat`: empty object
+        - `positions`: array of `VesselUpdate`, every 2 seconds, only vessels that changed
+        - `alert`: `Alert`, when a new score is `HIGH` and the previous score of that vessel was not
+        - `heartbeat`: empty object, on connect and then every 15 seconds
 
-        Missed events are not replayed. After a reconnect, reload the snapshot from `/api/v1/vessels`.
+        Missed events are not replayed. After a reconnect, reload the snapshot from `/api/v1/vessels`. The server closes
+        a stream that cannot keep up. At most 50 streams can be open.
       responses:
         '200':
           description: Event stream
@@ -320,15 +488,21 @@ components:
         minimum: 1
         maximum: 1000
         default: 200
-    Hours:
-      name: hours
+    Offset:
+      name: offset
       in: query
-      description: How far back to look
       schema:
         type: integer
-        minimum: 1
-        maximum: 168
-        default: 24
+        minimum: 0
+        default: 0
+    Locode:
+      name: locode
+      in: path
+      required: true
+      description: UN/LOCODE
+      schema:
+        type: string
+        pattern: '^[A-Z]{2}[A-Z2-9]{3}$'
 
   responses:
     BadRequest:
@@ -338,7 +512,7 @@ components:
           schema:
             $ref: '#/components/schemas/ProblemDetail'
     NotFound:
-      description: Unknown vessel
+      description: Unknown vessel or port
       content:
         application/problem+json:
           schema:
@@ -365,6 +539,10 @@ components:
     RiskLevel:
       type: string
       enum: [LOW, MEDIUM, HIGH]
+
+    SignalType:
+      type: string
+      enum: [WEATHER, DISASTER, NEWS, CHOKEPOINT, CONGESTION]
 
     Scorer:
       type: string
@@ -452,9 +630,12 @@ components:
         shipType:
           type: [integer, 'null']
         position:
-          $ref: '#/components/schemas/Position'
+          description: Null when the vessel was not seen in the last 24 hours. Never null in lists
+          oneOf:
+            - $ref: '#/components/schemas/Position'
+            - type: 'null'
         risk:
-          description: Null until the vessel is first scored
+          description: Null when the vessel was not scored in the last 24 hours
           oneOf:
             - $ref: '#/components/schemas/RiskScore'
             - type: 'null'
@@ -465,13 +646,15 @@ components:
       allOf:
         - $ref: '#/components/schemas/VesselSummary'
         - type: object
-          required: [imo, callSign, lengthM, draughtM, destination, destLocode, reportedEta]
+          required: [imo, callSign, lengthM, widthM, draughtM, destination, destLocode, reportedEta]
           properties:
             imo:
               type: [integer, 'null']
             callSign:
               type: [string, 'null']
             lengthM:
+              type: [number, 'null']
+            widthM:
               type: [number, 'null']
             draughtM:
               type: [number, 'null']
@@ -480,9 +663,87 @@ components:
               description: Raw AIS text typed by the crew
             destLocode:
               type: [string, 'null']
+              description: Port of the current voyage. Null after arrival, or when the destination is not a known port
             reportedEta:
               type: [string, 'null']
               format: date-time
+
+    TrackFeature:
+      type: object
+      required: [type, geometry, properties]
+      properties:
+        type:
+          type: string
+          const: Feature
+        geometry:
+          description: Null when there are fewer than two points
+          oneOf:
+            - $ref: '#/components/schemas/LineString'
+            - type: 'null'
+        properties:
+          $ref: '#/components/schemas/TrackProperties'
+
+    LineString:
+      type: object
+      required: [type, coordinates]
+      properties:
+        type:
+          type: string
+          const: LineString
+        coordinates:
+          type: array
+          description: Longitude, latitude pairs
+          items:
+            type: array
+            items:
+              type: number
+
+    TrackProperties:
+      type: object
+      description: "`times` and `speeds` have one entry per coordinate"
+      required: [mmsi, times, speeds, dataOrigin]
+      properties:
+        mmsi:
+          $ref: '#/components/schemas/Mmsi'
+        times:
+          type: array
+          items:
+            type: string
+            format: date-time
+        speeds:
+          type: array
+          description: Reported speed in knots
+          items:
+            type: [number, 'null']
+        dataOrigin:
+          description: Least-real origin of the points. Null without points
+          oneOf:
+            - $ref: '#/components/schemas/DataOrigin'
+            - type: 'null'
+
+    VesselUpdate:
+      type: object
+      description: One vessel in the `positions` stream event
+      required: [mmsi, lat, lon, sog, cog, riskLevel, riskScore, dataOrigin]
+      properties:
+        mmsi:
+          $ref: '#/components/schemas/Mmsi'
+        lat:
+          type: number
+        lon:
+          type: number
+        sog:
+          type: [number, 'null']
+        cog:
+          type: [number, 'null']
+        riskLevel:
+          oneOf:
+            - $ref: '#/components/schemas/RiskLevel'
+            - type: 'null'
+        riskScore:
+          type: [number, 'null']
+        dataOrigin:
+          $ref: '#/components/schemas/DataOrigin'
 
     Explanation:
       type: object
@@ -534,12 +795,15 @@ components:
 
     Port:
       type: object
-      required: [locode, name, lat, lon, congestionIdx, source, dataOrigin]
+      required: [locode, name, country, lat, lon, congestionIdx, source, dataOrigin]
       properties:
         locode:
           type: string
         name:
           type: string
+        country:
+          type: string
+          description: ISO 3166-1 alpha-2
         lat:
           type: number
         lon:
@@ -548,6 +812,7 @@ components:
           type: [number, 'null']
           minimum: 0
           maximum: 1
+          description: Severity of the current congestion signal for this port
         source:
           type: string
           description: Where the name and position come from (reference data)
@@ -556,6 +821,93 @@ components:
           oneOf:
             - $ref: '#/components/schemas/DataOrigin'
             - type: 'null'
+
+    PortDetail:
+      allOf:
+        - $ref: '#/components/schemas/Port'
+        - type: object
+          required: [waitingVessels]
+          properties:
+            waitingVessels:
+              type: array
+              description: Vessels below 0.5 knots inside an anchorage of this port
+              items:
+                $ref: '#/components/schemas/WaitingVessel'
+
+    WaitingVessel:
+      type: object
+      required: [mmsi, name, shipType, position, riskLevel, dataOrigin]
+      properties:
+        mmsi:
+          $ref: '#/components/schemas/Mmsi'
+        name:
+          type: [string, 'null']
+        shipType:
+          type: [integer, 'null']
+        position:
+          $ref: '#/components/schemas/Position'
+        riskLevel:
+          oneOf:
+            - $ref: '#/components/schemas/RiskLevel'
+            - type: 'null'
+        dataOrigin:
+          $ref: '#/components/schemas/DataOrigin'
+
+    CongestionDay:
+      type: object
+      required: [day, vesselsWaiting, medianWaitHours, portwatchCalls, source, dataOrigin]
+      properties:
+        day:
+          type: string
+          format: date
+        vesselsWaiting:
+          type: [integer, 'null']
+        medianWaitHours:
+          type: [number, 'null']
+        portwatchCalls:
+          type: [integer, 'null']
+        source:
+          type: string
+          description: Provider name
+        dataOrigin:
+          $ref: '#/components/schemas/DataOrigin'
+
+    Signal:
+      type: object
+      required:
+        [id, type, source, severity, title, lat, lon, relatedLocode, relatedChokepoint, validFrom, validTo, dataOrigin]
+      properties:
+        id:
+          type: integer
+          format: int64
+        type:
+          $ref: '#/components/schemas/SignalType'
+        source:
+          type: string
+          description: Provider name
+        severity:
+          type: number
+          minimum: 0
+          maximum: 1
+        title:
+          type: string
+          description: Text from the provider. Untrusted, so never render it as HTML
+        lat:
+          type: [number, 'null']
+        lon:
+          type: [number, 'null']
+        relatedLocode:
+          type: [string, 'null']
+        relatedChokepoint:
+          type: [string, 'null']
+        validFrom:
+          type: [string, 'null']
+          format: date-time
+        validTo:
+          type: [string, 'null']
+          format: date-time
+        dataOrigin:
+          $ref: '#/components/schemas/DataOrigin'
 
     Chokepoint:
       type: object
@@ -573,6 +925,7 @@ components:
           type: [number, 'null']
           minimum: 0
           maximum: 1
+          description: Severity of the current signal for this chokepoint
         source:
           type: string
           description: Where the name and position come from (reference data)
@@ -639,31 +992,55 @@ components:
 
     SystemStatus:
       type: object
-      description: |
-        Only `mlAvailable` is implemented. The other properties are absent until the ingest and scoring phases add them.
-      required: [mlAvailable]
+      required: [mlAvailable, dbAvailable, demoMode, providers, dataSources]
       properties:
-        ingestMode:
-          type: string
-          enum: [LIVE, REPLAY]
         mlAvailable:
           type: boolean
           description: True when ml answered its health check within 2 seconds
+        dbAvailable:
+          type: boolean
+        demoMode:
+          type: string
+          description: The `DEMO_MODE` setting. Only shown, `providers` says where the data comes from
         activeScorer:
+          x-planned: true
           $ref: '#/components/schemas/Scorer'
         providers:
           type: array
+          description: Vessel data providers selected with `AIS_PROVIDER`
           items:
-            type: object
-            required: [name, lastSuccessAt, healthy]
-            properties:
-              name:
-                type: string
-              lastSuccessAt:
-                type: [string, 'null']
-                format: date-time
-              healthy:
-                type: boolean
+            $ref: '#/components/schemas/ProviderStatus'
+        dataSources:
+          type: array
+          description: Every source that ever ran. Empty when the database is unavailable
+          items:
+            $ref: '#/components/schemas/DataSourceStatus'
+
+    ProviderStatus:
+      type: object
+      required: [name, healthy]
+      properties:
+        name:
+          type: string
+        healthy:
+          type: boolean
+
+    DataSourceStatus:
+      type: object
+      required: [source, lastSuccessAt, lastErrorAt, lastError, recordsLastRun]
+      properties:
+        source:
+          type: string
+        lastSuccessAt:
+          type: [string, 'null']
+          format: date-time
+        lastErrorAt:
+          type: [string, 'null']
+          format: date-time
+        lastError:
+          type: [string, 'null']
+        recordsLastRun:
+          type: [integer, 'null']
 
     ProblemDetail:
       type: object

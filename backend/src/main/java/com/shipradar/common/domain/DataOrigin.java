@@ -1,6 +1,6 @@
 package com.shipradar.common.domain;
 
-/** Where a record came from. See the data_origin rules in docs/ARCHITECTURE.md. */
+/** Where a record came from, from most to least real. See the data_origin rules in docs/ARCHITECTURE.md. */
 public enum DataOrigin {
-    LIVE_DIGITRAFFIC, LIVE_OTHER, REPLAY, SIMULATED, SYNTHETIC, PAID_TRIAL
+    LIVE_DIGITRAFFIC, LIVE_OTHER, PAID_TRIAL, REPLAY, SIMULATED, SYNTHETIC
 }

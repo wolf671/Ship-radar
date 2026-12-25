@@ -1,0 +1,68 @@
+package com.shipradar.vessel.api;
+
+import com.shipradar.common.api.Bbox;
+import com.shipradar.common.api.PageResponse;
+import com.shipradar.common.domain.DataOrigin;
+import com.shipradar.risk.api.RiskScore;
+import com.shipradar.risk.domain.RiskLevel;
+import com.shipradar.vessel.application.VesselFilter;
+import com.shipradar.vessel.application.VesselQueries;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import java.util.List;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+@RestController
+@RequestMapping("/api/v1/vessels")
+class VesselController {
+
+    private final VesselQueries vessels;
+
+    VesselController(VesselQueries vessels) {
+        this.vessels = vessels;
+    }
+
+    @GetMapping
+    PageResponse<VesselSummary> list(@RequestParam(required = false) @Bbox List<Double> bbox,
+            @RequestParam(required = false) DataOrigin origin,
+            @RequestParam(required = false) RiskLevel riskLevel,
+            @RequestParam(defaultValue = "500") @Min(1) @Max(2000) int limit,
+            @RequestParam(defaultValue = "0") @Min(0) int offset) {
+        return vessels.list(new VesselFilter(bbox, origin, riskLevel), limit, offset);
+    }
+
+    @GetMapping("/{mmsi}")
+    VesselDetail detail(@PathVariable @Min(1) @Max(999_999_999) int mmsi) {
+        return vessels.detail(mmsi).orElseThrow(VesselController::unknownVessel);
+    }
+
+    @GetMapping("/{mmsi}/track")
+    TrackFeature track(@PathVariable @Min(1) @Max(999_999_999) int mmsi,
+            @RequestParam(defaultValue = "6") @Min(1) @Max(48) int hours) {
+        requireVessel(mmsi);
+        return TrackFeature.of(mmsi, vessels.track(mmsi, hours));
+    }
+
+    @GetMapping("/{mmsi}/scores")
+    List<RiskScore> scores(@PathVariable @Min(1) @Max(999_999_999) int mmsi,
+            @RequestParam(defaultValue = "24") @Min(1) @Max(168) int hours) {
+        requireVessel(mmsi);
+        return vessels.scores(mmsi, hours);
+    }
+
+    private void requireVessel(int mmsi) {
+        if (!vessels.exists(mmsi)) {
+            throw unknownVessel();
+        }
+    }
+
+    private static ResponseStatusException unknownVessel() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown vessel");
+    }
+}

@@ -1,0 +1,22 @@
+package com.shipradar.common.api;
+
+import com.shipradar.port.application.PortQueries;
+import com.shipradar.signal.application.SignalQueries;
+import com.shipradar.stream.application.StreamHub;
+import com.shipradar.system.application.SystemStatusService;
+import com.shipradar.vessel.application.VesselQueries;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+
+/** All controllers without a database: everything behind them is a mock. */
+@Target(ElementType.TYPE)
+@Retention(RetentionPolicy.RUNTIME)
+@WebMvcTest
+@MockitoBean(types = {VesselQueries.class, PortQueries.class, SignalQueries.class, StreamHub.class,
+        SystemStatusService.class})
+@interface ApiMocks {
+}

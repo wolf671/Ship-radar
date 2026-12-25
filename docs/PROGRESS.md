@@ -2,6 +2,20 @@
 
 ## Done
 
+**Phase 4: REST API and live stream (2026-12-25).** The data can be read over HTTP. See
+[ARCHITECTURE.md](ARCHITECTURE.md) and the [contract](../contracts/backend-api.yaml).
+- Vessels with track and scores, ports with waiting vessels and congestion, chokepoints, top risk, signals, system status.
+- `GET /api/v1/stream/vessels`: positions every 2 seconds, alerts, heartbeat. At most 50 clients.
+- `GET /vessels?limit=2000` with 2,000 vessels, 600,000 positions and 200,000 scores: 91 ms median, 128 ms at most.
+- Fixed from phase 3: outside Docker, backend did not start with the default `data-dir`.
+
+Differences from the phase brief:
+- `v_vessel_latest` uses lateral lookups instead of `DISTINCT ON`, which took about 650 ms.
+- The contract is written by hand and a test compares it with `/v3/api-docs`, so planned endpoints stay in it.
+- The JSON field is `dataOrigin` everywhere, also in stream events. The filter is `origin`.
+- The track is a GeoJSON `Feature` with times and speeds, at most one point per minute and 48 hours.
+- `ingestMode` left the contract: `providers` says the same and covers the simulator.
+
 **Phase 3: AIS ingest (2026-12-25).** Backend fills the database with positions, vessels, voyages and port calls.
 - Providers: simulator (default, works offline), replay, Digitraffic (MQTT and REST) and a Datalastic placeholder.
 - Normalisation, batches every 2 seconds, voyage tracking, provider status and an hourly purge. See
@@ -45,11 +59,9 @@ Differences from the phase brief:
 
 ## Next (proposed order)
 
-1. API: `/vessels`, `/ports` and `/stream`, and the provider list in `/system/status`. The contract has only `LIVE` and
-   `REPLAY` for `ingestMode`, so it needs a value for the simulator first.
-2. Scoring: rules in ml and backend against a shared fixture, then the ml-down fallback.
-3. Web: map, origin badges, vessel detail, live updates.
-4. Trained model, explanations, news tagging, questions.
+1. Scoring: rules in ml and backend against a shared fixture, then the ml-down fallback.
+2. Web: map, origin badges, vessel detail, live updates. Show the Digitraffic credit.
+3. Trained model, explanations, news tagging, questions.
 
 ## Versions (checked 2026-12-25)
 
@@ -88,8 +100,7 @@ Docker Hub registry, docs.spring.io. Python versions came from endoflife.date.
   `start.command` were run in Git Bash on Windows only.
 - [ ] The manual (no Docker) steps in the README.
 - [ ] Waiting out the full 300 second health timeout. The faster path, a container that exits, was tested.
-- [ ] nginx passing on Server-Sent Events, because `/api/v1/stream` does not exist yet.
-
+- [ ] Alerts and scores with real scoring. So far only with rows inserted by tests.
 - [ ] `RECORD_REPLAY=true` on Linux: the container user may not be allowed to write to `data/replay`.
 - [ ] Digitraffic for longer than a few minutes, including the size of the database after 48 hours.
 
@@ -101,6 +112,10 @@ Docker Hub registry, docs.spring.io. Python versions came from endoflife.date.
 - [ ] Project licence.
 
 **Watch out for:**
+- Risk is null, and `/risk/top`, `/signals` and `/congestion` are empty, until the phases that write them.
+- A database that is frozen, not just stopped, can hang a request: JDBC has no read timeout. Stopped is handled within 5
+  seconds.
+- Without vessel traffic, a stream slot stays taken for up to 30 seconds after the browser closes.
 - `DIGITRAFFIC_USER` still says `YourTeam`. Set your team name in `.env` before using live data.
 - After switching `AIS_PROVIDER`, vessels of the old provider stay in the database with their origin. Run reset for a clean start.
 - Most live vessels have no voyage: only 12 ports are known, and destination text is never guessed.
@@ -112,7 +127,7 @@ Docker Hub registry, docs.spring.io. Python versions came from endoflife.date.
 - Ports, chokepoints and risk weights are demo seed. Without the `demo` context these tables are empty.
 - Anchorages are made-up rectangles and chokepoint radii are estimates. `danish_straits` covers only the Oresund.
 - `ml_reader` and `app_readonly` cannot log in or read anything until phases 10 and 9 grant it.
-- Contract lint passes with 11 warnings: no licence, localhost servers, and operations with no 4XX response.
+- Contract lint passes with 12 warnings: no licence, localhost servers, and operations with no 4XX response.
 
 ## How to verify
 
@@ -124,7 +139,8 @@ Docker Hub registry, docs.spring.io. Python versions came from endoflife.date.
 6. `docker compose exec db psql -U shipradar -d shipradar -c "select count(*) from port"` returns 12.
 7. `select count(*) from vessel_position` grows every 10 seconds, also without internet access.
 8. For live data set `AIS_PROVIDER=digitraffic` in `.env` and run start: over 100 vessels within 2 minutes.
-9. stop removes the containers and keeps the data. reset asks first, then deletes the data and starts again.
+9. `curl -N http://localhost:8080/api/v1/stream/vessels` prints events. Swagger lists 13 paths.
+10. stop removes the containers and keeps the data. reset asks first, then deletes the data and starts again.
 
-Tests and lint: see "Tests" in the [README](../README.md). Expected: ml 1, backend 57 and web 5 tests pass, and contract
+Tests and lint: see "Tests" in the [README](../README.md). Expected: ml 1, backend 119 and web 5 tests pass, and contract
 lint exits with code 0.

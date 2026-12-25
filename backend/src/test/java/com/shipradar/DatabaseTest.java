@@ -17,7 +17,8 @@ import org.testcontainers.utility.DockerImageName;
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 // No provider: tests write their own data
-@SpringBootTest(properties = {"POSTGRES_PASSWORD=unused", "shipradar.ingest.providers="})
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {"POSTGRES_PASSWORD=unused", "shipradar.ingest.providers="})
 @AutoConfigureMockMvc
 @Import(DatabaseTest.Database.class)
 public @interface DatabaseTest {

@@ -53,7 +53,7 @@ class SimulatorProvider implements AisProvider {
     public void start(AisSink sink) {
         Simulation simulation;
         try {
-            simulation = new Simulation(readRoutes(properties.dataDir().resolve(ROUTES_FILE), json),
+            simulation = new Simulation(readRoutes(Path.of(properties.dataDir(), ROUTES_FILE), json),
                     properties.simulator().speedup(), properties.simulator().seed());
         } catch (JacksonException | IllegalArgumentException e) {
             log.error("The simulator cannot start", e);

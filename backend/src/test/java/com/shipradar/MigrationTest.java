@@ -31,7 +31,7 @@ class MigrationTest {
     @Test
     void changelogIsAppliedAtStartup() {
         assertThat(jdbc.sql("SELECT author || ':' || id FROM databasechangelog").query(String.class).list())
-                .contains("shipradar:001-postgis", "shipradar:0001-1", "shipradar:0012-5");
+                .contains("shipradar:001-postgis", "shipradar:0001-1", "shipradar:0012-5", "shipradar:0013-1");
         assertThat(count(jdbc, "port")).isEqualTo(12);
         assertThat(count(jdbc, "chokepoint")).isEqualTo(6);
         assertThat(count(jdbc, "anchorage")).isEqualTo(12);
@@ -49,10 +49,13 @@ class MigrationTest {
             int applied = count(db, "databasechangelog");
 
             liquibase.rollback(1, demo, new LabelExpression());
+            assertThat(db.sql("SELECT to_regclass('v_vessel_latest') IS NULL").query(Boolean.class).single()).isTrue();
+
+            liquibase.rollback(1, demo, new LabelExpression());
             assertThat(count(db, "app_config")).isZero();
             assertThat(count(db, "vessel")).isEqualTo(12);
 
-            liquibase.rollback(applied - 1, demo, new LabelExpression());
+            liquibase.rollback(applied - 2, demo, new LabelExpression());
             assertThat(tables(db)).isEmpty();
 
             liquibase.update(demo, new LabelExpression());

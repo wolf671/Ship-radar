@@ -298,6 +298,46 @@ Indexes:
 
 Triggers: `trg_signal_event_updated_at` (fn_set_updated_at)
 
+## v_vessel_latest (view)
+
+Every vessel with its latest position and score. Both are null when older than 24 hours.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `mmsi` | integer | yes |  |  |
+| `imo` | integer | yes |  |  |
+| `name` | text | yes |  |  |
+| `call_sign` | text | yes |  |  |
+| `ship_type` | integer | yes |  |  |
+| `length_m` | double precision | yes |  |  |
+| `width_m` | double precision | yes |  |  |
+| `draught_m` | double precision | yes |  |  |
+| `destination_raw` | text | yes |  |  |
+| `reported_eta` | timestamp with time zone | yes |  |  |
+| `data_origin` | text | yes |  |  |
+| `last_seen_at` | timestamp with time zone | yes |  |  |
+| `ts` | timestamp with time zone | yes |  |  |
+| `lat` | double precision | yes |  |  |
+| `lon` | double precision | yes |  |  |
+| `sog` | double precision | yes |  |  |
+| `cog` | double precision | yes |  |  |
+| `heading` | integer | yes |  |  |
+| `nav_status` | integer | yes |  |  |
+| `geom` | geography(Point,4326) | yes |  |  |
+| `position_origin` | text | yes |  |  |
+| `scored_at` | timestamp with time zone | yes |  |  |
+| `risk_score` | double precision | yes |  |  |
+| `risk_level` | text | yes |  |  |
+| `components` | jsonb | yes |  |  |
+| `top_reason` | text | yes |  |  |
+| `eta_hours` | double precision | yes |  |  |
+| `delay_hours` | double precision | yes |  |  |
+| `anomaly_flag` | boolean | yes |  |  |
+| `anomaly_reasons` | jsonb | yes |  |  |
+| `scorer` | text | yes |  |  |
+| `model_version` | text | yes |  |  |
+| `risk_origin` | text | yes |  |  |
+
 ## vessel
 
 Latest known data per vessel.

@@ -26,7 +26,7 @@ class ReplayRecorder {
     private long written;
 
     ReplayRecorder(IngestProperties properties) {
-        this.directory = properties.dataDir();
+        this.directory = Path.of(properties.dataDir());
         this.enabled = properties.replay().record();
     }
 

@@ -1,7 +1,7 @@
 # Architecture
 
-Status: the services, the startup scripts, the database and AIS ingest exist. Scoring, streaming and the map are still
-design only; see [PROGRESS.md](PROGRESS.md).
+Status: the services, the startup scripts, the database, AIS ingest, the REST API and the live stream exist. Scoring and
+the map are still design only; see [PROGRESS.md](PROGRESS.md).
 
 ## Services
 
@@ -107,9 +107,26 @@ the start, so all of them are visible at once.
 - backend waits for a healthy db, and runs the Liquibase migrations at startup.
 - backend does not wait for ml, because it must work without it.
 - web is nginx. It serves the Angular build and passes `/api/` to backend, so the browser sees one origin and needs no
-  CORS. Buffering is off for `/api/v1/stream`.
+  CORS. Buffering is off for `/api/v1/stream`. Only the `dev` profile allows `http://localhost:4200` through CORS.
 - `/actuator/health` covers backend and db. ml is reported by `GET /api/v1/system/status` instead, so an ml outage never
   marks backend as unhealthy.
+
+## REST API and live stream
+
+[backend-api.yaml](../contracts/backend-api.yaml) describes every endpoint. `ContractTest` fails when it differs from the
+running API.
+
+- **Vessel reads** go through the view `v_vessel_latest`: one row per vessel with its latest position and score, both at
+  most 24 hours old. It uses one index lookup per vessel. `DISTINCT ON` gave the same rows but read the whole day: 650 ms
+  instead of 30 ms for 2,000 vessels and 2.4 million positions.
+- **Indexes** (`congestionIdx`, `riskIdx`) are the severity of the newest `signal_event` that is valid now.
+- **Errors** are problem details from `ApiExceptionHandler`. Unexpected ones are logged and hide their cause.
+- **Stream:** `StreamPublisher` collects changed vessels from `PositionsUpdated` and new rows in `risk_score`, and sends
+  them every 2 seconds. A vessel raises an alert when its new score is `HIGH` and its previous one was not.
+- **Clients:** `StreamHub` gives each client its own queue and virtual thread. When 16 events are waiting, that client is
+  closed and the others are not affected. A closed browser is noticed at the second write after it left.
+
+A page should open the stream first and then load the snapshot, so it misses nothing in between.
 
 ## Why ingest lives in Spring
 
