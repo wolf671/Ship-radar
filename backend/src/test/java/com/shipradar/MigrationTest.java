@@ -1,0 +1,105 @@
+package com.shipradar;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.util.List;
+import liquibase.Contexts;
+import liquibase.LabelExpression;
+import liquibase.Liquibase;
+import liquibase.database.jvm.JdbcConnection;
+import liquibase.resource.ClassLoaderResourceAccessor;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.SingleConnectionDataSource;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
+@DatabaseTest
+class MigrationTest {
+
+    @Autowired
+    private JdbcClient jdbc;
+
+    @Autowired
+    private PostgreSQLContainer postgres;
+
+    /** Spring Boot 4 skips migrations silently when only liquibase-core is present (ADR 0002). */
+    @Test
+    void changelogIsAppliedAtStartup() {
+        assertThat(jdbc.sql("SELECT author || ':' || id FROM databasechangelog").query(String.class).list())
+                .contains("shipradar:001-postgis", "shipradar:0001-1", "shipradar:0012-5");
+        assertThat(count(jdbc, "port")).isEqualTo(12);
+        assertThat(count(jdbc, "chokepoint")).isEqualTo(6);
+        assertThat(count(jdbc, "anchorage")).isEqualTo(12);
+        assertThat(jdbc.sql("SELECT count(*) FROM vessel WHERE data_origin = 'SIMULATED'").query(Integer.class).single())
+                .isEqualTo(12);
+        assertThat(jdbc.sql("SELECT sum(w.value::numeric) = 1 FROM app_config, jsonb_each_text(value) w WHERE app_config.key = 'risk.weights'")
+                .query(Boolean.class).single()).isTrue();
+    }
+
+    @Test
+    void everyChangesetRollsBackAndAppliesAgain() throws Exception {
+        inEmptyDatabase("rollback_test", (liquibase, db) -> {
+            Contexts demo = new Contexts("default,demo");
+            liquibase.update(demo, new LabelExpression());
+            int applied = count(db, "databasechangelog");
+
+            liquibase.rollback(1, demo, new LabelExpression());
+            assertThat(count(db, "app_config")).isZero();
+            assertThat(count(db, "vessel")).isEqualTo(12);
+
+            liquibase.rollback(applied - 1, demo, new LabelExpression());
+            assertThat(tables(db)).isEmpty();
+
+            liquibase.update(demo, new LabelExpression());
+            assertThat(count(db, "databasechangelog")).isEqualTo(applied);
+        });
+    }
+
+    @Test
+    void demoDataIsLeftOutWithoutTheDemoContext() throws Exception {
+        inEmptyDatabase("no_demo_test", (liquibase, db) -> {
+            liquibase.update(new Contexts("default"), new LabelExpression());
+            assertThat(tables(db)).hasSize(14);
+            assertThat(count(db, "port")).isZero();
+            assertThat(count(db, "vessel")).isZero();
+        });
+    }
+
+    @Test
+    void dataOriginIsRequiredAndChecked() {
+        for (String origin : List.of("NULL", "'MADE_UP'", "'LIVE_OTHER'")) {
+            assertThatThrownBy(() -> jdbc.sql("INSERT INTO vessel (mmsi, data_origin) VALUES (1, " + origin + ")").update())
+                    .as(origin).isInstanceOf(DataIntegrityViolationException.class);
+        }
+    }
+
+    private interface Work {
+        void run(Liquibase liquibase, JdbcClient db) throws Exception;
+    }
+
+    private void inEmptyDatabase(String name, Work work) throws Exception {
+        jdbc.sql("CREATE DATABASE " + name).update();
+        String url = postgres.getJdbcUrl().replaceFirst("/" + postgres.getDatabaseName() + "\\b", "/" + name);
+        try (Connection connection = DriverManager.getConnection(url, postgres.getUsername(), postgres.getPassword())) {
+            Liquibase liquibase = new Liquibase("db/changelog/db.changelog-master.yaml",
+                    new ClassLoaderResourceAccessor(), new JdbcConnection(connection));
+            work.run(liquibase, JdbcClient.create(new SingleConnectionDataSource(connection, true)));
+        }
+    }
+
+    private static int count(JdbcClient db, String table) {
+        return db.sql("SELECT count(*) FROM " + table).query(Integer.class).single();
+    }
+
+    private static List<String> tables(JdbcClient db) {
+        return db.sql("""
+                SELECT tablename FROM pg_tables
+                WHERE schemaname = 'public' AND tablename NOT LIKE 'databasechangelog%' AND tablename <> 'spatial_ref_sys'
+                """).query(String.class).list();
+    }
+}

@@ -29,11 +29,20 @@ Do not add Kafka or TimescaleDB.
 - Training scripts read the database through role `ml_reader` (SELECT only).
 - web talks only to backend, never to ml or to providers.
 
+## Migrations
+- One file per topic: `db/changelog/changes/NNNN-name.sql`, listed in `db.changelog-master.yaml`.
+- Each changeset has `--changeset shipradar:NNNN-n`, `--comment: why` and an explicit `--rollback`.
+- Never edit an applied changeset. Demo seed uses `context:demo` and `ON CONFLICT DO NOTHING`.
+- Afterwards run `scripts/schema-doc.sh` to regenerate `docs/SCHEMA.md`, with the stack running.
+- Changes to audited tables are logged under the current actor: wrap work in `Actor.runAs(name, ...)`, default `system`.
+
 ## Data origin (hard rules)
 - Every record carries `data_origin`, one of:
   `LIVE_DIGITRAFFIC`, `LIVE_OTHER`, `REPLAY`, `SIMULATED`, `SYNTHETIC`, `PAID_TRIAL`.
 - Database: NOT NULL with a CHECK constraint, no default. Backend JSON: `dataOrigin`.
-- `LIVE_OTHER` is live data from any other provider. Those records also store the provider name.
+- Reference data (`port`, `anchorage`, `chokepoint`) has a `source` column instead of `data_origin`.
+- `LIVE_OTHER` is live data from any other provider. Those records also store the provider name,
+  so tables without a provider column do not allow it.
 - A derived record (score, alert) takes the least-real origin among its inputs. See `docs/ARCHITECTURE.md`.
 - The UI shows a badge for every non-live record (anything except the two `LIVE_*` values).
 - Never present synthetic data as real, in the UI, docs, demos or metrics.

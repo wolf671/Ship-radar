@@ -534,7 +534,7 @@ components:
 
     Port:
       type: object
-      required: [locode, name, lat, lon, congestionIdx, dataOrigin]
+      required: [locode, name, lat, lon, congestionIdx, source, dataOrigin]
       properties:
         locode:
           type: string
@@ -548,12 +548,18 @@ components:
           type: [number, 'null']
           minimum: 0
           maximum: 1
+        source:
+          type: string
+          description: Where the name and position come from (reference data)
         dataOrigin:
-          $ref: '#/components/schemas/DataOrigin'
+          description: Origin of the index. Null while the index is null.
+          oneOf:
+            - $ref: '#/components/schemas/DataOrigin'
+            - type: 'null'
 
     Chokepoint:
       type: object
-      required: [id, name, lat, lon, riskIdx, dataOrigin]
+      required: [id, name, lat, lon, riskIdx, source, dataOrigin]
       properties:
         id:
           type: string
@@ -567,8 +573,14 @@ components:
           type: [number, 'null']
           minimum: 0
           maximum: 1
+        source:
+          type: string
+          description: Where the name and position come from (reference data)
         dataOrigin:
-          $ref: '#/components/schemas/DataOrigin'
+          description: Origin of the index. Null while the index is null.
+          oneOf:
+            - $ref: '#/components/schemas/DataOrigin'
+            - type: 'null'
 
     NewsItem:
       type: object

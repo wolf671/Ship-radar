@@ -133,6 +133,20 @@ ml is an enhancement, never a requirement: the map, the stream and the scores ke
 4. ml requests carry no origin, because it must not affect a score. Backend matches results by `mmsi` and re-attaches it.
 5. A model trained on synthetic data says so in `GET /v1/model/info` (`training_data_origins`).
 6. A `LIVE_OTHER` record also stores the provider name in its own column, so the source can be credited and traced.
+   Tables without such a column (`vessel`, `vessel_position`, `voyage`, `risk_score`, `model_registry`) do not allow it.
+7. Reference data (`port`, `anchorage`, `chokepoint`) has a `source` column instead. Operational tables (`app_config`,
+   `data_source_status`, `audit_log`) have neither.
+
+## Database
+
+Tables are listed in [SCHEMA.md](SCHEMA.md), and the origin of the seed data in [DATA_SOURCES.md](DATA_SOURCES.md).
+
+- **Audit:** `fn_audit` copies changes to `voyage`, `port`, `chokepoint`, `app_config` and the meaningful fields of `vessel`
+  into `audit_log`. Backend sets the actor at the start of each writing transaction. Changes made outside backend are
+  logged under the database user.
+- **Retention:** `fn_purge_old_positions(hours)` trims `vessel_position`, 48 hours by default. Nothing calls it yet.
+- **Read-only roles:** `ml_reader` and `app_readonly` exist without login or grants. Their phases add both. A session can
+  turn `default_transaction_read_only` off, so grant these roles nothing but SELECT.
 
 ## Questions in plain language (`/ask`)
 

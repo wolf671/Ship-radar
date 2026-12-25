@@ -5,6 +5,8 @@ spring:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/${POSTGRES_DB:shipradar}
     username: ${POSTGRES_USER:shipradar}
     password: ${POSTGRES_PASSWORD}
+  liquibase:
+    contexts: "${LIQUIBASE_CONTEXTS:default,demo}"
   jpa:
     open-in-view: false
     hibernate:

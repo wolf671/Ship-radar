@@ -2,6 +2,21 @@
 
 ## Done
 
+**Phase 2: schema, Liquibase, audit, seed (2026-12-25).** The database is ready. No endpoint uses it yet.
+- 14 tables, listed in [SCHEMA.md](SCHEMA.md), which `scripts/schema-doc.sh` generates.
+- `audit_log` records who changed what. `Actor.runAs(name, ...)` sets the name, `system` by default.
+- Demo seed: 12 ports, 6 chokepoints, 12 approximate anchorages, 12 simulated vessels and the risk weights.
+  Sources and terms: [DATA_SOURCES.md](DATA_SOURCES.md).
+- JPA entities and repositories for every table except `audit_log`.
+- Contract: `Port` and `Chokepoint` have a `source`. Their `dataOrigin` now describes the index and may be null.
+
+Differences from the phase brief:
+- `port_call`, `signal_event` and `port_congestion_daily` also have `data_origin`. Reference tables have `source`.
+- `LIVE_OTHER` is allowed only in tables with a provider column.
+- `risk_score` and `audit_log` have no `created_at` or `updated_at`, because their rows never change.
+- `001-postgis.sql` was already applied, so the new files start at `0001-extensions.sql` beside it.
+- The actor is set with `set_config(..., true)`. `SET LOCAL app.user` is a syntax error in PostgreSQL.
+
 **Phase 1: compose and one-click startup (2026-12-25).** Four containers and no business tables.
 - backend: `/api/v1/system/ping`, `/api/v1/system/status` (asks ml, 2 second timeout), `/actuator/health` with db,
   Swagger UI. The first Liquibase changeset enables PostGIS.
@@ -17,8 +32,8 @@
 
 ## Next (proposed order)
 
-1. Ingest: business tables with `data_origin` checks, the `ml_reader` role, demo seed changesets, the simulator and replay
-   adapters, then Digitraffic behind the same port, then `/vessels` and `/stream`.
+1. Ingest: the simulator and replay adapters, then Digitraffic behind the same port, then `/vessels` and `/stream`.
+   Schedule `fn_purge_old_positions` in the same phase.
 2. Scoring: rules in ml and backend against a shared fixture, then the ml-down fallback.
 3. Web: map, origin badges, vessel detail, live updates.
 4. Trained model, explanations, news tagging, questions.
@@ -61,7 +76,8 @@ Docker Hub registry, docs.spring.io. Python versions came from endoflife.date.
 - [ ] nginx passing on Server-Sent Events, because `/api/v1/stream` does not exist yet.
 
 **Open decisions:**
-- [ ] Rule weights and the LOW / MEDIUM / HIGH thresholds.
+- [ ] The LOW / MEDIUM / HIGH thresholds. The rule weights are seeded as `risk.weights`.
+- [ ] Whether IMF PortWatch has terms of its own. Check before any commercial use.
 - [ ] Weather, news and disaster providers, each with its terms of use checked.
 - [ ] LLM use for news tagging and questions. `.env.example` has settings for Claude, turned off (`LLM_PROVIDER=none`).
 - [ ] Project licence.
@@ -72,7 +88,9 @@ Docker Hub registry, docs.spring.io. Python versions came from endoflife.date.
   `/var/lib/postgresql/data`.
 - Settings under "Not read by any service yet" in `.env.example` do nothing so far.
 - PostgreSQL keeps its first password. After changing `POSTGRES_PASSWORD`, run reset.
-- The demo seed step has no data yet, because there are no business tables to fill.
+- Ports, chokepoints and risk weights are demo seed. Without the `demo` context these tables are empty.
+- Anchorages are made-up rectangles and chokepoint radii are estimates. `danish_straits` covers only the Oresund.
+- `ml_reader` and `app_readonly` cannot log in or read anything until phases 10 and 9 grant it.
 - Contract lint passes with 11 warnings: no licence, localhost servers, and operations with no 4XX response.
 
 ## How to verify
@@ -82,7 +100,8 @@ Docker Hub registry, docs.spring.io. Python versions came from endoflife.date.
 3. http://localhost:8080/actuator/health shows `UP`, including `db`.
 4. Run start again: it finishes in seconds and recreates nothing.
 5. `docker compose stop ml`: the UI shows ml as down and backend stays up. Start brings ml back.
-6. stop removes the containers and keeps the data. reset asks first, then deletes the data and starts again.
+6. `docker compose exec db psql -U shipradar -d shipradar -c "select count(*) from port"` returns 12.
+7. stop removes the containers and keeps the data. reset asks first, then deletes the data and starts again.
 
-Tests and lint: see "Tests" in the [README](../README.md). Expected: ml 1, backend 9 and web 5 tests pass, and contract
+Tests and lint: see "Tests" in the [README](../README.md). Expected: ml 1, backend 18 and web 5 tests pass, and contract
 lint exits with code 0.
