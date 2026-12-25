@@ -1,0 +1,55 @@
+:host {
+  background: var(--mat-sys-surface-container);
+  border-radius: 12px;
+  box-shadow: var(--mat-sys-level3);
+  box-sizing: border-box;
+  display: block;
+  overflow: auto;
+  padding: 16px;
+}
+
+.close {
+  float: right;
+  margin: -8px -8px 0 0;
+}
+
+h2 {
+  font: var(--mat-sys-title-large);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.id,
+.risk,
+.reason,
+.unscored {
+  margin: 8px 0;
+}
+
+.risk,
+.reason {
+  text-align: center;
+}
+
+dl {
+  display: grid;
+  font: var(--mat-sys-body-medium);
+  gap: 6px 12px;
+  grid-template-columns: auto 1fr;
+  margin: 16px 0;
+}
+
+dt {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.note {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+  margin: 0;
+}

@@ -26,7 +26,7 @@ class SimulatorProvider implements AisProvider {
     static final String ROUTES_FILE = "sim_routes.json";
 
     private static final Logger log = LoggerFactory.getLogger(SimulatorProvider.class);
-    private static final int TICK_SECONDS = 10;
+    private static final int TICK_SECONDS = 4;
 
     private record RoutesFile(List<RouteEntry> routes) {
     }

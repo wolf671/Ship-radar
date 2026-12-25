@@ -2,6 +2,20 @@
 
 ## Done
 
+**Phase 5: Angular shell and live map (2026-12-25).** http://localhost:4200 opens a live map. See "Web app" in
+[ARCHITECTURE.md](ARCHITECTURE.md).
+- Map with vessels, ports, chokepoints, filters and a vessel panel. Pages for vessels, ports, risk and service status.
+- Checked in a browser: 12 simulated vessels moving every 4 seconds, 823 live Digitraffic vessels, a restart of backend
+  while the page was open, and phone size.
+- Checked without network: with every address except localhost blocked in the browser, with a map server that never
+  answers (bundled map after 5.0 seconds), and with `DEMO_MODE=offline` (no outside request).
+
+Differences from the phase brief:
+- `DEMO_MODE=auto` is new and the default. With `offline` as the default, the online map would never have appeared.
+- The region chips are buttons that move the map. They hide nothing.
+- Badges also for `SYNTHETIC` and `PAID_TRIAL`, a credit for IMF PortWatch, and the demo banner also for `SYNTHETIC`.
+- Chokepoint circles have a fixed size, because the API has no radius.
+
 **Phase 4: REST API and live stream (2026-12-25).** The data can be read over HTTP. See
 [ARCHITECTURE.md](ARCHITECTURE.md) and the [contract](../contracts/backend-api.yaml).
 - Vessels with track and scores, ports with waiting vessels and congestion, chokepoints, top risk, signals, system status.
@@ -60,8 +74,7 @@ Differences from the phase brief:
 ## Next (proposed order)
 
 1. Scoring: rules in ml and backend against a shared fixture, then the ml-down fallback.
-2. Web: map, origin badges, vessel detail, live updates. Show the Digitraffic credit.
-3. Trained model, explanations, news tagging, questions.
+2. Trained model, explanations, news tagging, questions.
 
 ## Versions (checked 2026-12-25)
 
@@ -79,6 +92,7 @@ Differences from the phase brief:
 | Angular | 22.3.x, `web/package-lock.json` | core 22.3.4, cli 22.3.2, Material 22.3.5 | |
 | TypeScript | 6.0.x | 6.0.3 in range, 7.1.2 overall | Angular 22 needs `>=6.0 <6.1` |
 | Vitest | 5.x | 5.1.2 | Angular accepts 4.0.8+ or 5 |
+| MapLibre GL JS | 6.x, `web/package-lock.json` | 6.23.1 | BSD-3-Clause. ES modules only, needs WebGL 2 |
 | Node | 24.15 or later in the 24 line | 24.24.0 | Angular CLI needs `^22.22.3`, `^24.15.0` or `>=26` |
 | Eclipse Paho MQTT v3 | 1.2.5 | 1.2.5 (2020) | No newer release. Works on Java 25. HiveMQ client 1.4.2 is the alternative |
 | searoute | `ml/uv.lock` | 1.7.1 | Only for the route script, not in the ml image |
@@ -91,8 +105,7 @@ Docker Hub registry, docs.spring.io. Python versions came from endoflife.date.
 ## Known issues
 
 **This machine:**
-- [ ] Drive C: is almost full (about 12 GB free). Docker stopped working when it ran out. Free some space before the next
-  phase.
+- [ ] Drive C: has about 37 GB free. Docker stopped working when it ran out earlier.
 - Java 21, Node 24.13.0 and no `uv` are fine for Docker, but too old or missing for running the services by hand.
 
 **Not tested:**
@@ -104,6 +117,9 @@ Docker Hub registry, docs.spring.io. Python versions came from endoflife.date.
 - [ ] `RECORD_REPLAY=true` on Linux: the container user may not be allowed to write to `data/replay`.
 - [ ] Digitraffic for longer than a few minutes, including the size of the database after 48 hours.
 
+- [ ] The web app in a browser other than the Chromium based one built into the development tool, and with a screen reader.
+- [ ] Coloured vessels, the risk gauge and alerts in the running app. Colours and gauge are covered by tests only.
+
 **Open decisions:**
 - [ ] The LOW / MEDIUM / HIGH thresholds. The rule weights are seeded as `risk.weights`.
 - [ ] Whether IMF PortWatch has terms of its own. Check before any commercial use.
@@ -112,6 +128,12 @@ Docker Hub registry, docs.spring.io. Python versions came from endoflife.date.
 - [ ] Project licence.
 
 **Watch out for:**
+- On the map every vessel is grey until scoring exists. At country level a vessel moves less than a pixel in 10 seconds:
+  zoom in, or set `SIM_SPEEDUP=60` for a demo.
+- The web app does not show `alert` events yet.
+- The web app loads at most 2,000 vessels.
+- On a phone, the filters and the vessel panel cover most of the map.
+- Digitraffic also sends rescue aircraft (MMSI 111...), which appear as vessels with speeds near 100 knots.
 - Risk is null, and `/risk/top`, `/signals` and `/congestion` are empty, until the phases that write them.
 - A database that is frozen, not just stopped, can hang a request: JDBC has no read timeout. Stopped is handled within 5
   seconds.
@@ -132,15 +154,15 @@ Docker Hub registry, docs.spring.io. Python versions came from endoflife.date.
 ## How to verify
 
 1. Run `start.bat` (Windows), `start.command` (Mac) or `./start.sh`. It ends with "all healthy" and opens the UI.
-2. http://localhost:4200 shows "Backend: up" and "ML service: up", both green.
+2. http://localhost:4200 shows the map with 12 vessels and three green dots. Click a vessel: its details and track appear.
 3. http://localhost:8080/actuator/health shows `UP`, including `db`.
 4. Run start again: it finishes in seconds and recreates nothing.
 5. `docker compose stop ml`: the UI shows ml as down and backend stays up. Start brings ml back.
 6. `docker compose exec db psql -U shipradar -d shipradar -c "select count(*) from port"` returns 12.
-7. `select count(*) from vessel_position` grows every 10 seconds, also without internet access.
+7. `select count(*) from vessel_position` grows every 4 seconds, also without internet access.
 8. For live data set `AIS_PROVIDER=digitraffic` in `.env` and run start: over 100 vessels within 2 minutes.
 9. `curl -N http://localhost:8080/api/v1/stream/vessels` prints events. Swagger lists 13 paths.
 10. stop removes the containers and keeps the data. reset asks first, then deletes the data and starts again.
 
-Tests and lint: see "Tests" in the [README](../README.md). Expected: ml 1, backend 119 and web 5 tests pass, and contract
+Tests and lint: see "Tests" in the [README](../README.md). Expected: ml 1, backend 119 and web 45 tests pass, and contract
 lint exits with code 0.

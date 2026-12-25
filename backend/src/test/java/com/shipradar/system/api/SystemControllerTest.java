@@ -64,7 +64,7 @@ class SystemControllerTest {
         mvc.perform(get("/api/v1/system/status"))
                 .andExpect(status().isOk())
                 .andExpect(content().json("""
-                        {"mlAvailable": true, "dbAvailable": true, "demoMode": "offline",
+                        {"mlAvailable": true, "dbAvailable": true, "demoMode": "auto",
                          "providers": [{"name": "simulator", "healthy": true}],
                          "dataSources": [{"source": "simulator", "lastSuccessAt": "2026-12-25T10:00:00Z",
                                           "lastErrorAt": null, "lastError": null, "recordsLastRun": 12}]}
@@ -79,7 +79,7 @@ class SystemControllerTest {
         mvc.perform(get("/api/v1/system/status"))
                 .andExpect(status().isOk())
                 .andExpect(content().json("""
-                        {"mlAvailable": false, "dbAvailable": false, "demoMode": "offline",
+                        {"mlAvailable": false, "dbAvailable": false, "demoMode": "auto",
                          "providers": [{"name": "simulator", "healthy": true}], "dataSources": []}
                         """, JsonCompareMode.STRICT));
     }

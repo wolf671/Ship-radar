@@ -25,7 +25,8 @@ Checked against the live service on 2026-12-25. Docs: [marine traffic](https://w
 | Port calls | `GET https://meri.digitraffic.fi/api/port-call/v1/port-calls` | every 15 minutes |
 
 - **Licence:** CC BY 4.0. Show "Source: Fintraffic / digitraffic.fi, license CC 4.0 BY" with a link to the
-  [licence](https://creativecommons.org/licenses/by/4.0/). The UI does not show it yet.
+  [licence](https://creativecommons.org/licenses/by/4.0/). The map shows it for live and replayed
+  vessels.
 - **Headers:** `Accept-Encoding: gzip` is mandatory (406 without it). `Digitraffic-User` names the application: set
   `DIGITRAFFIC_USER` in `.env`, without personal data.
 - **Limits:** 60 REST requests per minute and address without the user header, more with it, then HTTP 429. 5 MQTT requests
@@ -62,6 +63,16 @@ instead would have moved 317 of them about a year ahead.
 ### Not used
 
 aisstream.io: the project brief says it shuts down on 2026-12-31.
+
+## Map
+
+| Data | Source | Terms |
+|---|---|---|
+| Detailed map | [OpenFreeMap](https://openfreemap.org), style `liberty`. No key and no request limit (checked 2026-12-25) | Credit on the map: "© OpenFreeMap © OpenMapTiles Data from OpenStreetMap", with links |
+| Bundled map, `web/public/assets/geo/ne_110m_land.geojson` | [Natural Earth](https://www.naturalearthdata.com) 1:110m land, v5.1.2, from the `nvkelso/natural-earth-vector` repository | Public domain |
+
+With the detailed map, the browser contacts `tiles.openfreemap.org`, which sees the user's IP address and the map area.
+`DEMO_MODE=offline` prevents that.
 
 ## Demo reference data
 

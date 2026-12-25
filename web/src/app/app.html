@@ -1,0 +1,29 @@
+<mat-toolbar>
+  <h1>Ship Risk Radar</h1>
+  <nav aria-label="Pages">
+    @for (link of links; track link.path) {
+      <a
+        matButton
+        [routerLink]="link.path"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
+        [routerLinkActiveOptions]="{
+          paths: 'exact',
+          queryParams: 'ignored',
+          matrixParams: 'ignored',
+          fragment: 'ignored',
+        }"
+        >{{ link.label }}</a
+      >
+    }
+  </nav>
+  <div class="status">
+    <app-status-dot name="Backend" [state]="system.backend()" />
+    <app-status-dot name="ML" [state]="system.ml()" />
+    <app-status-dot name="Stream" [state]="streamState()" />
+  </div>
+</mat-toolbar>
+@if (vessels.hasSimulated()) {
+  <p class="demo" role="status"><strong>DEMO MODE</strong> Some vessels are simulated, not real.</p>
+}
+<main><router-outlet /></main>

@@ -1,7 +1,7 @@
 # Architecture
 
-Status: the services, the startup scripts, the database, AIS ingest, the REST API and the live stream exist. Scoring and
-the map are still design only; see [PROGRESS.md](PROGRESS.md).
+Status: the services, the startup scripts, the database, AIS ingest, the REST API, the live stream and the map exist.
+Scoring is still design only; see [PROGRESS.md](PROGRESS.md).
 
 ## Services
 
@@ -128,6 +128,21 @@ running API.
 
 A page should open the stream first and then load the snapshot, so it misses nothing in between.
 
+## Web app
+
+- **Vessels:** `VesselStore` merges the snapshot from `/vessels` with the stream. It loads the snapshot again when the
+  stream reconnects or a vessel appears that has no name yet, at most every 30 seconds.
+- **Stream:** `SseService` reconnects after an error, or after 40 seconds without an event (backend sends a heartbeat every
+  15), and waits 2 to 30 seconds in between.
+- **Map style:** the page starts with the bundled map (Natural Earth land). Unless `DEMO_MODE=offline`, it then asks for
+  the OpenFreeMap style and tile index, and switches when both arrive within 5 seconds. It does not try again until the
+  page is reloaded.
+- **Map data:** only `MapView` talks to MapLibre. It draws vessels at most once per second. The build does not bundle
+  MapLibre's worker, so `angular.json` copies it to `/assets`, and nginx serves `.mjs` as JavaScript.
+- **Settings:** `/assets/config.json` holds the style address and the timeout. A deployment can replace that file without a
+  new build. If it changes the map provider, the credit in `map-credits.ts` must change too.
+- **Selected vessel:** kept in the address, `/?mmsi=999000004`, so a link opens it.
+
 ## Why ingest lives in Spring
 
 One writer keeps ownership of the database simple and puts validation, origin stamping and scoring in one transaction
@@ -135,7 +150,8 @@ boundary. ml stays stateless and can restart or fail without losing data. See [A
 
 ## Why SSE
 
-Updates only flow from server to browser. SSE is plain HTTP, and `EventSource` reconnects by itself.
+Updates only flow from server to browser. SSE is plain HTTP, and `EventSource` reconnects after a dropped connection. It
+gives up after an HTTP error, so `SseService` in web handles that case.
 See [ADR 0003](adr/0003-sse.md).
 
 ## When ml is down

@@ -43,7 +43,7 @@ services:
       ML_BASE_URL: http://ml:8000
       LIQUIBASE_CONTEXTS: ${LIQUIBASE_CONTEXTS:-default,demo}
       AIS_PROVIDER: ${AIS_PROVIDER:-simulator}
-      DEMO_MODE: ${DEMO_MODE:-offline}
+      DEMO_MODE: ${DEMO_MODE:-auto}
       SIM_SPEEDUP: ${SIM_SPEEDUP:-10}
       REPLAY_SPEED: ${REPLAY_SPEED:-1}
       RECORD_REPLAY: ${RECORD_REPLAY:-false}

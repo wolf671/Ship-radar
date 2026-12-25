@@ -34,7 +34,7 @@ springdoc:
 
 shipradar:
   system:
-    demo-mode: ${DEMO_MODE:offline}
+    demo-mode: ${DEMO_MODE:auto}
   ml:
     base-url: ${ML_BASE_URL:http://localhost:8000}
     health-timeout: 2s

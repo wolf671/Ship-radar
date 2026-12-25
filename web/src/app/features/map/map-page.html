@@ -1,0 +1,37 @@
+<app-map-view
+  [vessels]="filtered()"
+  [ports]="ports()"
+  [chokepoints]="chokepoints()"
+  [track]="track()"
+  [selected]="live()"
+  [viewport]="viewport()"
+  [allowOnline]="allowOnline()"
+  (vesselClick)="select($event)"
+  (online)="online.set($event)"
+/>
+<div class="top">
+  <app-filter-bar
+    [(filter)]="filter"
+    [origins]="origins()"
+    (regionSelect)="viewport.set({ bounds: $event.bounds })"
+  />
+  <p class="count" role="status">
+    @if (store.failed()) {
+      Vessels could not be loaded
+    } @else if (store.loaded()) {
+      {{ filtered().length }} of {{ store.vessels().length }} vessels
+    }
+  </p>
+  @if (!store.loaded() && !store.failed()) {
+    <app-loading />
+  }
+</div>
+@if (mmsi()) {
+  <app-vessel-panel
+    [vessel]="vessel()"
+    [live]="live()"
+    [failed]="detail.error() !== undefined"
+    (closed)="select(null)"
+  />
+}
+<app-map-credits [online]="online()" [ais]="showsDigitraffic()" [ports]="ports().length > 0" />

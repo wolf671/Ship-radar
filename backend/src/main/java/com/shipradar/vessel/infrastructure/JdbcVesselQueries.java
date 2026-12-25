@@ -79,15 +79,17 @@ class JdbcVesselQueries implements VesselQueries {
     @Override
     public Optional<VesselDetail> detail(int mmsi) {
         return jdbc.sql("""
-                SELECT l.*, (SELECT dest_locode FROM voyage y WHERE y.mmsi = l.mmsi AND y.status = 'UNDERWAY'
-                             ORDER BY started_at DESC NULLS LAST LIMIT 1) AS dest_locode
-                FROM v_vessel_latest l WHERE mmsi = :mmsi
+                SELECT l.*, y.dest_locode, y.predicted_eta
+                FROM v_vessel_latest l LEFT JOIN LATERAL (
+                    SELECT dest_locode, predicted_eta FROM voyage
+                    WHERE mmsi = l.mmsi AND status = 'UNDERWAY' ORDER BY started_at DESC NULLS LAST LIMIT 1) y ON true
+                WHERE l.mmsi = :mmsi
                 """).param("mmsi", mmsi)
                 .query((rs, row) -> new VesselDetail(summary(rs, row), rs.getObject("imo", Integer.class),
-                        rs.getString("call_sign"), rs.getObject("length_m", Double.class),
-                        rs.getObject("width_m", Double.class), rs.getObject("draught_m", Double.class),
+                        rs.getString("call_sign"), rs.getObject("width_m", Double.class),
+                        rs.getObject("draught_m", Double.class),
                         rs.getString("destination_raw"), rs.getString("dest_locode"),
-                        Rows.instant(rs, "reported_eta")))
+                        Rows.instant(rs, "reported_eta"), Rows.instant(rs, "predicted_eta")))
                 .optional();
     }
 
@@ -119,7 +121,7 @@ class JdbcVesselQueries implements VesselQueries {
 
     private VesselSummary summary(ResultSet rs, int row) throws SQLException {
         return new VesselSummary(rs.getInt("mmsi"), rs.getString("name"), rs.getObject("ship_type", Integer.class),
-                rs.getObject("ts") == null ? null : position(rs),
+                rs.getObject("length_m", Double.class), rs.getObject("ts") == null ? null : position(rs),
                 rs.getObject("scored_at") == null ? null : risk(rs), Rows.origin(rs, "data_origin"));
     }
 

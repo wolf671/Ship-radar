@@ -10,6 +10,7 @@ import com.shipradar.vessel.api.VesselDetail;
 import com.shipradar.vessel.api.VesselSummary;
 import com.shipradar.vessel.application.VesselFilter;
 import com.shipradar.vessel.application.VesselQueries;
+import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -81,10 +82,12 @@ class JdbcVesselQueriesTest {
         assertThat(queries.topRisk(10, "INNSA")).isEmpty();
 
         jdbc.sql("""
-                INSERT INTO voyage (mmsi, dest_locode, status, data_origin) VALUES (1, 'INNSA', 'UNDERWAY', 'REPLAY')
+                INSERT INTO voyage (mmsi, dest_locode, predicted_eta, status, data_origin)
+                VALUES (1, 'INNSA', '2026-12-26T00:00:00Z', 'UNDERWAY', 'REPLAY')
                 """).update();
         assertThat(queries.topRisk(10, "INNSA")).extracting(VesselSummary::mmsi).containsExactly(1);
-        assertThat(queries.detail(1)).get().extracting(VesselDetail::destLocode).isEqualTo("INNSA");
+        assertThat(queries.detail(1)).get().extracting(VesselDetail::destLocode, VesselDetail::predictedEta)
+                .containsExactly("INNSA", Instant.parse("2026-12-26T00:00:00Z"));
     }
 
     @Test

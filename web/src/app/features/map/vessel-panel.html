@@ -1,0 +1,51 @@
+<button matIconButton class="close" aria-label="Close vessel details" (click)="closed.emit()">
+  <span aria-hidden="true">✕</span>
+</button>
+@if (vessel(); as v) {
+  <h2>{{ v.name ?? 'Unnamed vessel' }}</h2>
+  <p class="id">
+    MMSI {{ v.mmsi }} <app-origin-badge [origin]="live()?.dataOrigin ?? v.dataOrigin" />
+  </p>
+
+  <section aria-label="Risk">
+    @if (v.risk; as risk) {
+      <app-risk-gauge [score]="risk.riskScore" [level]="risk.riskLevel" />
+      <p class="risk">
+        <app-risk-badge [level]="risk.riskLevel" />
+        <app-origin-badge [origin]="risk.dataOrigin" />
+      </p>
+      <p class="reason">{{ risk.topReason }}</p>
+    } @else {
+      <p class="unscored"><app-risk-badge [level]="null" /> Not scored yet</p>
+    }
+  </section>
+
+  <dl>
+    <dt>Destination</dt>
+    <dd>
+      {{ v.destination ?? '–' }}
+      @if (v.destLocode) {
+        ({{ v.destLocode }})
+      }
+    </dd>
+    <dt>Reported ETA</dt>
+    <dd>{{ v.reportedEta ? (v.reportedEta | date: 'd MMM, HH:mm' : 'UTC') + ' UTC' : '–' }}</dd>
+    <dt>Predicted ETA</dt>
+    <dd>
+      {{ v.predictedEta ? (v.predictedEta | date: 'd MMM, HH:mm' : 'UTC') + ' UTC' : 'Not available yet' }}
+    </dd>
+    <dt>Speed</dt>
+    <dd>{{ (live() ? live()?.sog : v.position?.sog) | knots }}</dd>
+    <dt>Length</dt>
+    <dd>{{ v.lengthM ? v.lengthM + ' m' : '–' }}</dd>
+    @if (!live()) {
+      <dt>Last seen</dt>
+      <dd>{{ v.position ? (v.position.ts | relativeTime) : 'More than 24 hours ago' }}</dd>
+    }
+  </dl>
+  <p class="note">The blue line is the track of the last 6 hours.</p>
+} @else if (failed()) {
+  <app-empty-state title="Vessel not available">It may no longer be tracked.</app-empty-state>
+} @else {
+  <app-loading />
+}

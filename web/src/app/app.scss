@@ -1,0 +1,49 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+mat-toolbar {
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  height: auto;
+  min-height: 56px;
+}
+
+h1 {
+  font: var(--mat-sys-title-large);
+  margin: 0;
+}
+
+nav {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+}
+
+.active {
+  background: var(--mat-sys-secondary-container);
+}
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.demo {
+  background: #f9a825;
+  color: #000;
+  font: var(--mat-sys-body-medium);
+  margin: 0;
+  padding: 4px 16px;
+  text-align: center;
+}
+
+main {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  position: relative;
+}

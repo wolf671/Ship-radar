@@ -2,8 +2,8 @@
 
 Live vessel risk scoring: ingest AIS and context signals, score each vessel, stream the results to a map.
 
-The stack fills the database with vessel positions: simulated by default, or live from Digitraffic. The home page only
-shows whether the services are up. There is no map yet.
+The map shows vessels moving live, with ports and chokepoints: simulated by default, or real ones from Digitraffic. It
+also works without internet access. There are no risk scores yet, so every vessel is grey.
 See [docs/PROGRESS.md](docs/PROGRESS.md) for status and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design.
 
 ## Quick start

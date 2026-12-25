@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Ship Risk Radar Backend API
-  version: 0.2.0
+  version: 0.3.0
   description: |
     Endpoints for the web app. Anything marked `x-planned` is not built yet, and is refined in the phase that builds it.
     `ContractTest` in backend compares everything else with the running API.
@@ -621,7 +621,7 @@ components:
 
     VesselSummary:
       type: object
-      required: [mmsi, name, shipType, position, risk, dataOrigin]
+      required: [mmsi, name, shipType, lengthM, position, risk, dataOrigin]
       properties:
         mmsi:
           $ref: '#/components/schemas/Mmsi'
@@ -629,6 +629,8 @@ components:
           type: [string, 'null']
         shipType:
           type: [integer, 'null']
+        lengthM:
+          type: [number, 'null']
         position:
           description: Null when the vessel was not seen in the last 24 hours. Never null in lists
           oneOf:
@@ -646,14 +648,12 @@ components:
       allOf:
         - $ref: '#/components/schemas/VesselSummary'
         - type: object
-          required: [imo, callSign, lengthM, widthM, draughtM, destination, destLocode, reportedEta]
+          required: [imo, callSign, widthM, draughtM, destination, destLocode, reportedEta, predictedEta]
           properties:
             imo:
               type: [integer, 'null']
             callSign:
               type: [string, 'null']
-            lengthM:
-              type: [number, 'null']
             widthM:
               type: [number, 'null']
             draughtM:
@@ -667,6 +667,10 @@ components:
             reportedEta:
               type: [string, 'null']
               format: date-time
+            predictedEta:
+              type: [string, 'null']
+              format: date-time
+              description: Our own estimate for the current voyage. Null until scoring provides it
 
     TrackFeature:
       type: object
@@ -1001,7 +1005,9 @@ components:
           type: boolean
         demoMode:
           type: string
-          description: The `DEMO_MODE` setting. Only shown, `providers` says where the data comes from
+          description: |
+            The `DEMO_MODE` setting. `auto` or `offline`. With `offline` the web app uses only its bundled map.
+            `providers` says where the data comes from.
         activeScorer:
           x-planned: true
           $ref: '#/components/schemas/Scorer'

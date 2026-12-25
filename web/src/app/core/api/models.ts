@@ -1,15 +1,120 @@
 // Mirrors contracts/backend-api.yaml
 
+export type DataOrigin =
+  'LIVE_DIGITRAFFIC' | 'LIVE_OTHER' | 'REPLAY' | 'SIMULATED' | 'SYNTHETIC' | 'PAID_TRIAL';
+
+export type RiskLevel = 'LOW' | 'MEDIUM' | 'HIGH';
+
+export interface Page<T> {
+  items: T[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface Position {
+  ts: string;
+  lat: number;
+  lon: number;
+  sog: number | null;
+  cog: number | null;
+  navStatus: number | null;
+  dataOrigin: DataOrigin;
+}
+
+export interface RiskScore {
+  ts: string;
+  riskScore: number;
+  riskLevel: RiskLevel;
+  components: Record<string, number>;
+  topReason: string;
+  etaHours: number | null;
+  delayHours: number | null;
+  anomalyFlag: boolean;
+  anomalyReasons: string[];
+  modelVersion: string;
+  scorer: 'RULE' | 'ML' | 'RULE_FALLBACK';
+  dataOrigin: DataOrigin;
+}
+
+export interface VesselSummary {
+  mmsi: number;
+  name: string | null;
+  shipType: number | null;
+  lengthM: number | null;
+  /** Null only in the detail of a vessel that was not seen in the last 24 hours. */
+  position: Position | null;
+  risk: RiskScore | null;
+  dataOrigin: DataOrigin;
+}
+
+export interface VesselDetail extends VesselSummary {
+  imo: number | null;
+  callSign: string | null;
+  widthM: number | null;
+  draughtM: number | null;
+  destination: string | null;
+  destLocode: string | null;
+  reportedEta: string | null;
+  predictedEta: string | null;
+}
+
+export interface TrackFeature {
+  type: 'Feature';
+  geometry: { type: 'LineString'; coordinates: [number, number][] } | null;
+  properties: {
+    mmsi: number;
+    times: string[];
+    speeds: (number | null)[];
+    dataOrigin: DataOrigin | null;
+  };
+}
+
+/** One vessel in the `positions` stream event. */
+export interface VesselUpdate {
+  mmsi: number;
+  lat: number;
+  lon: number;
+  sog: number | null;
+  cog: number | null;
+  riskLevel: RiskLevel | null;
+  riskScore: number | null;
+  dataOrigin: DataOrigin;
+}
+
+export interface Port {
+  locode: string;
+  name: string;
+  country: string;
+  lat: number;
+  lon: number;
+  congestionIdx: number | null;
+  source: string;
+  dataOrigin: DataOrigin | null;
+}
+
+export interface Chokepoint {
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
+  riskIdx: number | null;
+  source: string;
+  dataOrigin: DataOrigin | null;
+}
+
+export interface DataSourceStatus {
+  source: string;
+  lastSuccessAt: string | null;
+  lastErrorAt: string | null;
+  lastError: string | null;
+  recordsLastRun: number | null;
+}
+
 export interface SystemStatus {
   mlAvailable: boolean;
   dbAvailable: boolean;
   demoMode: string;
   providers: { name: string; healthy: boolean }[];
-  dataSources: {
-    source: string;
-    lastSuccessAt: string | null;
-    lastErrorAt: string | null;
-    lastError: string | null;
-    recordsLastRun: number | null;
-  }[];
+  dataSources: DataSourceStatus[];
 }

@@ -1,0 +1,103 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
+import { Router } from '@angular/router';
+import { ApiClient } from '../../core/api/api-client';
+import { SystemStatusStore } from '../../core/api/system-status-store';
+import { VesselStore } from '../../core/api/vessel-store';
+import { Loading } from '../../shared/ui/loading';
+import { FilterBar } from './filter-bar';
+import { MapCredits } from './map-credits';
+import { MapView } from './map-view';
+import { busiestRegion, Viewport } from './regions';
+import { filterVessels, VesselFilter } from './vessel-filter';
+import { VesselPanel } from './vessel-panel';
+
+@Component({
+  selector: 'app-map-page',
+  imports: [FilterBar, Loading, MapCredits, MapView, VesselPanel],
+  templateUrl: './map-page.html',
+  styleUrl: './map-page.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class MapPage {
+  private readonly router = inject(Router);
+  private readonly api = inject(ApiClient);
+  protected readonly store = inject(VesselStore);
+  private readonly status = inject(SystemStatusStore).status;
+
+  /** The selected vessel, from the address: /?mmsi=230000001 */
+  readonly mmsi = input(undefined, {
+    transform: (value: string | undefined) => (value && /^\d{1,9}$/.test(value) ? +value : undefined),
+  });
+
+  protected readonly detail = this.api.vessel(this.mmsi);
+  protected readonly trackResource = this.api.track(this.mmsi);
+  private readonly portsResource = this.api.ports();
+  private readonly chokepointsResource = this.api.chokepoints();
+
+  // value() throws after a failed request
+  protected readonly vessel = computed(() =>
+    this.detail.hasValue() ? this.detail.value() : undefined,
+  );
+  protected readonly track = computed(() =>
+    this.trackResource.hasValue() ? this.trackResource.value() : undefined,
+  );
+  protected readonly ports = computed(() =>
+    this.portsResource.hasValue() ? this.portsResource.value() : [],
+  );
+  protected readonly chokepoints = computed(() =>
+    this.chokepointsResource.hasValue() ? this.chokepointsResource.value() : [],
+  );
+
+  protected readonly filter = signal<VesselFilter>({ risk: [], origins: [] });
+  protected readonly filtered = computed(() => filterVessels(this.store.vessels(), this.filter()));
+  protected readonly origins = computed(
+    () => [...new Set(this.store.vessels().map((v) => v.dataOrigin))].sort(),
+    { equal: (a, b) => a.join() === b.join() },
+  );
+  protected readonly live = computed(() => this.store.vessels().find((v) => v.mmsi === this.mmsi()));
+  protected readonly showsDigitraffic = computed(() =>
+    this.origins().some((origin) => origin === 'LIVE_DIGITRAFFIC' || origin === 'REPLAY'),
+  );
+
+  /** Waits for the first status answer. Without backend the online map is still worth a try. */
+  protected readonly allowOnline = computed(() => {
+    const status = this.status();
+    return status !== undefined && status?.demoMode !== 'offline';
+  });
+  protected readonly online = signal(false);
+  protected readonly viewport = signal<Viewport | undefined>(undefined);
+
+  constructor() {
+    // The first look: the vessel from the address, otherwise where most vessels are
+    effect(() => {
+      if (!this.store.loaded() || untracked(this.viewport)) return;
+      const vessel = untracked(this.live);
+      this.viewport.set(
+        vessel
+          ? { center: [vessel.lon, vessel.lat], zoom: 7 }
+          : { bounds: busiestRegion(untracked(this.store.vessels)).bounds },
+      );
+    });
+    // A new score has a new reason, which the stream does not carry
+    effect(() => {
+      const score = this.live()?.riskScore;
+      const shown = untracked(this.vessel);
+      if (shown && score != null && score !== shown.risk?.riskScore) {
+        untracked(() => this.detail.reload());
+      }
+    });
+  }
+
+  protected select(mmsi: number | null): void {
+    void this.router.navigate([], { queryParams: { mmsi } });
+  }
+}

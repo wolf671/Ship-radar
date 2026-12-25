@@ -1,0 +1,62 @@
+<h2>Ports</h2>
+@if (ports.hasValue() && ports.value().length > 0) {
+  <div class="table-scroll">
+    <table mat-table [dataSource]="ports.value()" aria-label="Ports">
+      <ng-container matColumnDef="name">
+        <th mat-header-cell *matHeaderCellDef>Name</th>
+        <td mat-cell *matCellDef="let p">{{ p.name }}</td>
+      </ng-container>
+      <ng-container matColumnDef="locode">
+        <th mat-header-cell *matHeaderCellDef>Code</th>
+        <td mat-cell *matCellDef="let p">{{ p.locode }}</td>
+      </ng-container>
+      <ng-container matColumnDef="country">
+        <th mat-header-cell *matHeaderCellDef>Country</th>
+        <td mat-cell *matCellDef="let p">{{ p.country }}</td>
+      </ng-container>
+      <ng-container matColumnDef="index">
+        <th mat-header-cell *matHeaderCellDef>Congestion</th>
+        <td mat-cell *matCellDef="let p">
+          <app-index-cell [value]="p.congestionIdx" [origin]="p.dataOrigin" />
+        </td>
+      </ng-container>
+      <tr mat-header-row *matHeaderRowDef="portColumns"></tr>
+      <tr mat-row *matRowDef="let row; columns: portColumns"></tr>
+    </table>
+  </div>
+} @else if (ports.isLoading()) {
+  <app-loading />
+} @else {
+  <app-empty-state title="No ports">
+    {{ ports.error() ? 'They could not be loaded.' : 'The database has no ports.' }}
+  </app-empty-state>
+}
+
+<h2>Chokepoints</h2>
+@if (chokepoints.hasValue() && chokepoints.value().length > 0) {
+  <div class="table-scroll">
+    <table mat-table [dataSource]="chokepoints.value()" aria-label="Chokepoints">
+      <ng-container matColumnDef="name">
+        <th mat-header-cell *matHeaderCellDef>Name</th>
+        <td mat-cell *matCellDef="let c">{{ c.name }}</td>
+      </ng-container>
+      <ng-container matColumnDef="index">
+        <th mat-header-cell *matHeaderCellDef>Risk</th>
+        <td mat-cell *matCellDef="let c">
+          <app-index-cell [value]="c.riskIdx" [origin]="c.dataOrigin" />
+        </td>
+      </ng-container>
+      <tr mat-header-row *matHeaderRowDef="chokepointColumns"></tr>
+      <tr mat-row *matRowDef="let row; columns: chokepointColumns"></tr>
+    </table>
+  </div>
+} @else if (chokepoints.isLoading()) {
+  <app-loading />
+} @else {
+  <app-empty-state title="No chokepoints">
+    {{ chokepoints.error() ? 'They could not be loaded.' : 'The database has no chokepoints.' }}
+  </app-empty-state>
+}
+<p class="credit">
+  Source: <a href="https://portwatch.imf.org">International Monetary Fund, PortWatch</a>
+</p>

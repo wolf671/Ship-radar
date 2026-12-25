@@ -1,0 +1,10 @@
+import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { MatProgressBar } from '@angular/material/progress-bar';
+
+@Component({
+  selector: 'app-loading',
+  imports: [MatProgressBar],
+  template: `<mat-progress-bar mode="indeterminate" aria-label="Loading" />`,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class Loading {}

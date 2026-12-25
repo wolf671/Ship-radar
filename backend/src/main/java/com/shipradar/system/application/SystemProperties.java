@@ -1,11 +1,12 @@
 package com.shipradar.system.application;
 
-import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
-/** @param demoMode shown in the system status, changes nothing yet */
+/** @param demoMode auto, or offline for a web app that uses only its bundled map */
 @Validated
 @ConfigurationProperties("shipradar.system")
-public record SystemProperties(@NotBlank String demoMode) {
+public record SystemProperties(@NotNull @Pattern(regexp = "auto|offline") String demoMode) {
 }

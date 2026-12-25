@@ -1,0 +1,45 @@
+:host {
+  display: block;
+  height: 100%;
+  overflow: hidden;
+  position: relative;
+}
+
+.top {
+  background: var(--mat-sys-surface-container);
+  border-radius: 12px;
+  box-shadow: var(--mat-sys-level2);
+  left: 12px;
+  max-width: calc(100% - 24px);
+  box-sizing: border-box;
+  padding: 8px 12px;
+  position: absolute;
+  top: 12px;
+}
+
+.count {
+  font: var(--mat-sys-body-small);
+  margin: 4px 0 0;
+}
+
+app-vessel-panel {
+  bottom: 40px;
+  max-width: calc(100% - 24px);
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  width: 320px;
+}
+
+app-map-credits {
+  bottom: 0;
+  left: 0;
+  position: absolute;
+}
+
+@media (max-width: 900px) {
+  app-vessel-panel {
+    max-height: 55%;
+    top: auto;
+  }
+}

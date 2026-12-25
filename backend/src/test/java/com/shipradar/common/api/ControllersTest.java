@@ -45,7 +45,7 @@ class ControllersTest {
     private static final Position POSITION =
             new Position(TS, 18.9, 72.8, 0.1, null, 1, DataOrigin.SIMULATED);
     private static final VesselSummary VESSEL =
-            new VesselSummary(999000001, "DEMO", 70, POSITION, null, DataOrigin.SIMULATED);
+            new VesselSummary(999000001, "DEMO", 70, 200.0, POSITION, null, DataOrigin.SIMULATED);
     private static final Port PORT =
             new Port("INNSA", "Nhava Sheva", "IN", 18.95, 72.95, null, "IMF PortWatch", null);
 
@@ -71,7 +71,7 @@ class ControllersTest {
         mvc.perform(get("/api/v1/vessels?bbox=68,-5.5,80,25&origin=SIMULATED&riskLevel=HIGH&limit=10&offset=5"))
                 .andExpect(status().isOk())
                 .andExpect(content().json("""
-                        {"items": [{"mmsi": 999000001, "name": "DEMO", "shipType": 70, "risk": null,
+                        {"items": [{"mmsi": 999000001, "name": "DEMO", "shipType": 70, "lengthM": 200.0, "risk": null,
                             "position": {"ts": "2026-12-25T10:00:00Z", "lat": 18.9, "lon": 72.8, "sog": 0.1,
                                          "cog": null, "navStatus": 1, "dataOrigin": "SIMULATED"},
                             "dataOrigin": "SIMULATED"}],
@@ -92,7 +92,7 @@ class ControllersTest {
     @Test
     void vesselDetailIsFlat() throws Exception {
         when(vessels.detail(999000001)).thenReturn(Optional.of(
-                new VesselDetail(VESSEL, 9111111, "CALL", 200.0, 32.0, 11.5, "IN NSA", "INNSA", TS)));
+                new VesselDetail(VESSEL, 9111111, "CALL", 32.0, 11.5, "IN NSA", "INNSA", TS, null)));
 
         mvc.perform(get("/api/v1/vessels/999000001"))
                 .andExpect(status().isOk())

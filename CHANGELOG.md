@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Phase 5: web app with a live map (vessels, ports, chokepoints, filters, vessel details with a 6 hour track), pages for
+  vessels, ports, risk and service status, origin badges, a demo banner and the credits for map and data.
+- A bundled map for use without internet access. It is also used when the online map does not load within 5 seconds.
+- Backend contract: `lengthM` in vessel lists, and `predictedEta` in the vessel detail, null until scoring exists.
 - Phase 4: REST API for vessels, tracks, scores, ports, congestion, chokepoints, top risk and signals, and the live stream
   `GET /api/v1/stream/vessels`. Errors are problem details that name the invalid parameter.
 - View `v_vessel_latest`, and a test that compares the backend contract with the running API.
@@ -25,6 +29,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `LIVE_OTHER` data origin for live data from providers other than Digitraffic.
 
 ### Changed
+- `DEMO_MODE` accepts only `auto` (new default) or `offline`. An existing `.env` with `offline` keeps the bundled map.
+- The simulator moves its vessels every 4 seconds instead of 10.
 - Backend contract: `/vessels/{mmsi}/scores` replaces `/risk/history`, `/stream/vessels` replaces `/stream`, `/vessels` is
   paged, the track is GeoJSON, and `ingestMode` is gone. Planned parts are marked `x-planned`.
 - Requests fail after 5 seconds without a database instead of 30.
