@@ -2,7 +2,9 @@ import { HttpContext, httpResource } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { SILENT } from '../interceptors/error-interceptor';
 import {
+  AskAnswer,
   Chokepoint,
+  Explanation,
   Page,
   Port,
   Signal,
@@ -28,6 +30,34 @@ export class ApiClient {
 
   vessel(mmsi: () => number | undefined) {
     return httpResource<VesselDetail>(() => (mmsi() ? `${BASE}/vessels/${mmsi()}` : undefined));
+  }
+
+  /** One sentence on the score. The panel has the main reason without it, so a failure stays silent. */
+  explanation(vessel: () => { mmsi: number } | undefined) {
+    return httpResource<Explanation>(() => {
+      const mmsi = vessel()?.mmsi;
+      return mmsi
+        ? {
+            url: `${BASE}/vessels/${mmsi}/explanation`,
+            context: new HttpContext().set(SILENT, true),
+          }
+        : undefined;
+    });
+  }
+
+  /** The page shows a failure itself. @param question a new object asks again */
+  ask(question: () => { question: string } | undefined) {
+    return httpResource<AskAnswer>(() => {
+      const body = question();
+      return body
+        ? {
+            url: `${BASE}/ask`,
+            method: 'POST',
+            body,
+            context: new HttpContext().set(SILENT, true),
+          }
+        : undefined;
+    });
   }
 
   track(mmsi: () => number | undefined, hours = 6) {

@@ -86,6 +86,31 @@ export interface VesselUpdate {
   dataOrigin: DataOrigin;
 }
 
+/** template: a fixed text or query, not written by an LLM. */
+export type LanguageProvider = 'anthropic' | 'template';
+
+export interface Explanation {
+  mmsi: number;
+  /** Can come from an LLM: show it as text only. */
+  explanation: string;
+  provider: LanguageProvider;
+  modelVersion: string;
+  dataOrigin: DataOrigin;
+}
+
+export type AskValue = string | number | boolean | null;
+
+export interface AskAnswer {
+  question: string;
+  sql: string;
+  explanation: string;
+  columns: string[];
+  rows: AskValue[][];
+  truncated: boolean;
+  dataOrigins: DataOrigin[];
+  provider: LanguageProvider;
+}
+
 export interface Port {
   locode: string;
   name: string;

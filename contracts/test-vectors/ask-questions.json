@@ -1,0 +1,45 @@
+{
+  "description": "The questions that work without an LLM, with their SQL. Used by the tests of ml, backend and web.",
+  "questions": [
+    {
+      "question": "Which ships have the highest risk right now?",
+      "sql": "SELECT vessel_name, risk_score, risk_level, top_reason FROM reporting.v_risk_flat ORDER BY risk_score DESC, vessel_name LIMIT 10",
+      "explanation": "The 10 ships with the highest risk score"
+    },
+    {
+      "question": "How many ships are there at each risk level?",
+      "sql": "SELECT risk_level, count(*) AS ships FROM reporting.v_risk_flat GROUP BY risk_level ORDER BY ships DESC",
+      "explanation": "Ships with a score, counted by risk level"
+    },
+    {
+      "question": "Which ports have the highest average risk?",
+      "sql": "SELECT port_name, avg_risk_score FROM reporting.v_port_risk_summary WHERE inbound_ships > 0 ORDER BY avg_risk_score DESC",
+      "explanation": "Average risk score of the ships on their way to each port"
+    },
+    {
+      "question": "Which ports have the most ships waiting?",
+      "sql": "SELECT port_name, ships_waiting FROM reporting.v_port_risk_summary WHERE ships_waiting IS NOT NULL ORDER BY ships_waiting DESC, port_name",
+      "explanation": "Ships waiting at anchor, from the latest count of each port"
+    },
+    {
+      "question": "How many ships called at Nhava Sheva each day?",
+      "sql": "SELECT day, port_calls FROM reporting.v_congestion_trend WHERE port_locode = 'INNSA' AND port_calls IS NOT NULL ORDER BY day",
+      "explanation": "Port calls per day at Nhava Sheva, from IMF PortWatch"
+    },
+    {
+      "question": "Which routes have the longest delays?",
+      "sql": "SELECT route, avg_delay_hours FROM reporting.v_delay_by_route WHERE avg_delay_hours IS NOT NULL ORDER BY avg_delay_hours DESC",
+      "explanation": "Average delay per route against the reported arrival time. Predicted for ships still at sea"
+    },
+    {
+      "question": "Which ships are predicted to arrive late?",
+      "sql": "SELECT vessel_name, delay_hours FROM reporting.v_risk_flat WHERE delay_hours > 0 ORDER BY delay_hours DESC",
+      "explanation": "Ships with a predicted arrival after the one they reported, with the difference in hours"
+    },
+    {
+      "question": "Which ships behave unusually?",
+      "sql": "SELECT vessel_name, risk_level, destination_port, last_seen_at FROM reporting.v_risk_flat WHERE anomaly_flag ORDER BY risk_score DESC, vessel_name",
+      "explanation": "Ships whose latest movement was flagged as unusual"
+    }
+  ]
+}

@@ -1,8 +1,10 @@
 package com.shipradar.signal.application;
 
 import com.shipradar.common.domain.DataOrigin;
+import com.shipradar.language.api.LanguageProvider;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public interface SignalStore {
@@ -19,6 +21,11 @@ public interface SignalStore {
     record Waiting(String locode, String portName, int vessels, Double usual, DataOrigin origin) {
     }
 
+    /** What a news headline is about. @param locode related port or null @param chokepoint related chokepoint or null */
+    record NewsTag(double severity, String locode, String chokepoint, boolean relevant, String category,
+            LanguageProvider provider) {
+    }
+
     List<Place> ports();
 
     List<Place> chokepoints();
@@ -28,6 +35,9 @@ public interface SignalStore {
 
     /** Ports with an anchorage and at least one vessel within 50 km in the last 24 hours. */
     List<Waiting> waiting();
+
+    /** Stored tags that an LLM made, by external id. */
+    Map<String, NewsTag> llmTags(String source, List<String> externalIds);
 
     void save(String source, SignalBatch batch, Instant now);
 

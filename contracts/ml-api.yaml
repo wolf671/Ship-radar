@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Ship Risk Radar ML API
-  version: 0.3.0
+  version: 0.4.0
   description: |
     Stateless scoring service. Called only by backend. It has no database access and keeps nothing between requests.
 
@@ -18,7 +18,7 @@ tags:
   - name: scoring
     description: Risk, anomaly, ETA and explanations
   - name: language
-    description: News tagging and question to SQL
+    description: Explanations, news tagging and question to SQL. Without an LLM, templates and keyword rules answer
 
 paths:
   /health:
@@ -135,26 +135,36 @@ paths:
 
   /v1/explain:
     post:
-      tags: [scoring]
+      tags: [language]
       operationId: explainScore
-      summary: Explain one vessel's score
+      summary: One sentence about a vessel's score
+      description: Meant for MEDIUM and HIGH scores. A template answers without an LLM and after any LLM failure.
       requestBody:
-        $ref: '#/components/requestBodies/SingleVessel'
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExplainRequest'
       responses:
         '200':
-          description: Feature contributions and a short summary
+          description: The sentence and who wrote it
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Explanation'
         '422':
           $ref: '#/components/responses/ValidationError'
+        '504':
+          $ref: '#/components/responses/Timeout'
 
   /v1/news/tag:
     post:
       tags: [language]
       operationId: tagNews
-      summary: Tag news items with category, severity and region
+      summary: Tag news headlines with relevance, place, category and severity
+      description: |
+        Titles are untrusted text. The LLM is told so, and its answer is used only when it fits the schema and covers
+        exactly the requested ids. Otherwise keyword rules answer.
       requestBody:
         required: true
         content:
@@ -166,26 +176,29 @@ paths:
                 items:
                   type: array
                   minItems: 1
-                  maxItems: 50
+                  maxItems: 10
+                  description: The ids must differ
                   items:
                     $ref: '#/components/schemas/NewsItem'
       responses:
         '200':
-          description: One tag set per input item, in the same order
+          description: One tag set per item, in the same order
           content:
             application/json:
               schema:
                 type: object
-                required: [results]
+                required: [results, provider]
                 properties:
                   results:
                     type: array
                     items:
                       $ref: '#/components/schemas/NewsTags'
+                  provider:
+                    $ref: '#/components/schemas/LanguageProvider'
         '422':
           $ref: '#/components/responses/ValidationError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
+        '504':
+          $ref: '#/components/responses/Timeout'
 
   /v1/ask/sql:
     post:
@@ -195,6 +208,8 @@ paths:
       description: |
         Generates SQL and never runs it. The caller must treat the result as untrusted: check that it is a single SELECT
         over allow-listed views and run it with a read-only role, a timeout and a row limit.
+
+        The questions in `contracts/test-vectors/ask-questions.json` have fixed answers, with and without an LLM.
       requestBody:
         required: true
         content:
@@ -203,15 +218,15 @@ paths:
               $ref: '#/components/schemas/AskSqlRequest'
       responses:
         '200':
-          description: Generated SQL, or null when the question cannot be answered from the schema
+          description: Generated SQL, or null when the question cannot be answered
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/AskSqlResult'
         '422':
           $ref: '#/components/responses/ValidationError'
-        '503':
-          $ref: '#/components/responses/Unavailable'
+        '504':
+          $ref: '#/components/responses/Timeout'
 
 components:
   requestBodies:
@@ -245,12 +260,6 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/HTTPValidationError'
-    Unavailable:
-      description: A required dependency, such as the LLM provider, is not configured or not responding
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Error'
 
   schemas:
     Mmsi:
@@ -573,96 +582,111 @@ components:
         model_version:
           type: string
 
+    LanguageProvider:
+      type: string
+      enum: [anthropic, template]
+      description: Who wrote the answer. `template` stands for fixed texts and keyword rules
+
+    ExplainRequest:
+      type: object
+      required: [name, destination, score]
+      properties:
+        name:
+          type: [string, 'null']
+          maxLength: 100
+          description: Untrusted text from AIS
+        destination:
+          type: [string, 'null']
+          maxLength: 100
+          description: Untrusted text from AIS
+        score:
+          $ref: '#/components/schemas/ScoreResult'
+
     Explanation:
       type: object
-      required: [mmsi, risk_score, contributions, summary, model_version, scorer]
+      required: [mmsi, explanation, provider]
       properties:
         mmsi:
           $ref: '#/components/schemas/Mmsi'
-        risk_score:
-          type: number
-          minimum: 0
-          maximum: 100
-        contributions:
-          type: array
-          description: Sorted by absolute contribution, largest first
-          items:
-            type: object
-            required: [feature, value, contribution]
-            properties:
-              feature:
-                type: string
-                description: A `VesselFeatures` field name
-              value:
-                type: [number, string, 'null']
-              contribution:
-                type: number
-        summary:
+        explanation:
           type: string
-        model_version:
-          type: string
-        scorer:
-          $ref: '#/components/schemas/Scorer'
+          description: One plain sentence of at most 30 words
+        provider:
+          $ref: '#/components/schemas/LanguageProvider'
 
     NewsItem:
       type: object
-      required: [id, title]
+      required: [id, title, domain]
       properties:
         id:
           type: string
-          maxLength: 200
+          minLength: 1
+          maxLength: 64
         title:
           type: string
           minLength: 1
           maxLength: 500
-        summary:
+        domain:
           type: [string, 'null']
-          maxLength: 2000
-        published_at:
-          type: [string, 'null']
-          format: date-time
+          maxLength: 300
 
     NewsTags:
       type: object
-      required: [id, category, severity, regions]
+      required: [id, relevant, locations, category, severity]
       properties:
         id:
           type: string
+        relevant:
+          type: boolean
+          description: Whether the headline is about shipping, ports or sea routes
+        locations:
+          type: array
+          description: Ports (UN/LOCODE) and chokepoints named in the headline
+          items:
+            type: string
+            enum: [AEJEA, FIHEL, FIHMN, FIKTK, FIRAU, FITKU, INMAA, INMUN, INNSA, LKCMB, OMSLL, SGSIN, hormuz, bab_el_mandeb, malacca, suez, gibraltar, danish_straits]
         category:
           type: string
-          enum: [CONFLICT, PIRACY, STRIKE, ACCIDENT, WEATHER, DISASTER, SANCTIONS, CONGESTION, OTHER]
+          enum: [SECURITY, WEATHER, LABOUR, CONGESTION, ACCIDENT, OTHER]
         severity:
           type: number
           minimum: 0
           maximum: 1
-        regions:
-          type: array
-          description: Place names found in the text
-          items:
-            type: string
 
     AskSqlRequest:
       type: object
-      required: [question, schema_ddl]
+      required: [question, views, functions]
       properties:
         question:
           type: string
           minLength: 1
           maxLength: 500
-        schema_ddl:
+        views:
           type: string
+          minLength: 1
           maxLength: 20000
-          description: Definitions of the views the query may use. Sent by backend because this service has no database access.
+          description: |
+            The views that a query may use, one per line, with their columns. Sent by backend because this service has no
+            database access.
+        functions:
+          type: array
+          description: The only functions that backend accepts
+          maxItems: 100
+          items:
+            type: string
+            maxLength: 50
 
     AskSqlResult:
       type: object
-      required: [sql, explanation]
+      required: [sql, explanation, provider]
       properties:
         sql:
           type: [string, 'null']
         explanation:
           type: string
-          description: What the query returns, or why no query was produced
+          description: What the query returns, or why there is no query
+        provider:
+          $ref: '#/components/schemas/LanguageProvider'
 
     Health:
       type: object

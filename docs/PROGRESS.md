@@ -2,6 +2,31 @@
 
 ## Done
 
+**Phase 9: LLM and safe questions (2026-12-26).** Questions in plain language, one-sentence explanations and better news tags. All of it also
+works with `LLM_PROVIDER=none`. See [SECURITY.md](SECURITY.md) and "Questions in plain language" in [ARCHITECTURE.md](ARCHITECTURE.md).
+
+**Not verified: the features with a real key.** `ANTHROPIC_API_KEY` was empty, so Claude itself has never answered here. The tests run the real SDK
+against made-up answers. To check: set the key and `LLM_PROVIDER=anthropic`, run start, open a MEDIUM or HIGH vessel ("Written by AI" appears), and
+ask a question that is not suggested.
+
+- ml: `/v1/explain`, `/v1/news/tag` and `/v1/ask/sql`, with templates for every failure of the LLM.
+- Backend: `SqlGuard`, five `reporting` views, the login `app_readonly`, `POST /api/v1/ask`, `GET /api/v1/vessels/{mmsi}/explanation`, news tagging.
+- Web: page "Ask" with suggestions, table, bar chart and SQL, and the sentence in the vessel panel.
+- Tests: over 100 dangerous queries refused by `SqlGuard`, 26 statements refused by the database itself, 7 answers of an LLM that follows an injected
+  headline, and 9 kinds of LLM failure.
+- Checked in the running app without a key: migration of an existing database, all 8 questions, a refused question, the log, the panel, and an outage
+  of ml (questions 503, explanations from the main reason).
+- Checked on a new database with `DEMO_MODE=offline`: ml tags the recorded headlines.
+
+Differences from the phase brief:
+- No `temperature`: the model refuses it. Thinking is off, and answers must fit a schema.
+- `max_tokens` is 200 for explanations, 600 for SQL and 1,500 for up to 10 headlines, which do not fit in 200.
+- The 15 minute cache is in backend, because ml keeps no state. It holds only sentences of an LLM.
+- The LLM has 8 seconds, ml 10 and backend 12, so that a template still arrives in time.
+- Functions are allowed by a list instead of refused by one. UNION is refused completely.
+- `app_readonly` logs in by itself with a random password. The explanation of a LOW score never uses an LLM.
+- The five views are in the schema `reporting`, also `v_vessel_latest`, which has fewer columns there than the one in `public`.
+
 **Phase 8: ETA model and SHAP reasons (2026-12-25).** ml predicts when a vessel arrives, says why, and the delay counts in the score. See
 [RISK_MODEL.md](RISK_MODEL.md#predicted-arrival).
 
@@ -144,7 +169,7 @@ Differences from the phase brief:
 
 ## Next (proposed order)
 
-1. Explanations, news tagging, questions.
+1. Try the LLM features with a real key.
 2. Train the ETA model on real arrivals, after about 10 days with `AIS_PROVIDER=digitraffic`.
 
 ## Versions (checked 2026-12-25)
@@ -160,6 +185,8 @@ Differences from the phase brief:
 | Python | 3.13 | 3.13.18 | 3.15 is the newest line |
 | FastAPI, uvicorn, ruff, pytest | `ml/uv.lock` | 0.168.4, 0.58.0, 0.17.8, 9.2.0 | Tests use `httpx2`: Starlette deprecated `httpx` |
 | scikit-learn, joblib | `ml/uv.lock` | 1.10.0, 1.6.x | The saved anomaly model needs the scikit-learn version it was made with |
+| anthropic (Python SDK) | `ml/uv.lock` | 2.25.0 (2026-12-25) | Model `claude-haiku-5-5`, checked in Anthropic's model list. No `temperature` |
+| JSqlParser | 5.4 | 5.4 (2026-12-25) | Apache 2.0 or LGPL 2.1 |
 | LightGBM | `ml/uv.lock` | 4.7.0 | Needs `libgomp1` in the image |
 | shap, psycopg | `ml/uv.lock` | 0.54.1, 3.3.x | Only for tests and training, not in the ml image |
 | uv | 0.14.0 | 0.14.0 | Pinned in `ml/Dockerfile` |
@@ -184,6 +211,7 @@ Docker Hub registry, docs.spring.io. Python versions came from endoflife.date.
 - Java 21, Node 24.13.0 and no `uv` are fine for Docker, but too old or missing for running the services by hand.
 
 **Not tested:**
+- [ ] Explanations, news tags and SQL from the real Claude, and what they cost.
 - [ ] The scripts on a real Mac, including the arm64 database image, and on Linux. `start.sh`, `stop.sh`, `reset.sh` and
   `start.command` were run in Git Bash on Windows only.
 - [ ] The manual (no Docker) steps in the README.
@@ -203,7 +231,8 @@ Docker Hub registry, docs.spring.io. Python versions came from endoflife.date.
 - [ ] Validate the weights and the LOW / MEDIUM / HIGH thresholds, or keep them as design choices.
 - [ ] Whether IMF PortWatch has terms of its own. Check before any commercial use.
 - [ ] GDACS has no clear licence, and the free Open-Meteo API is for non-commercial use only. Settle both before any commercial use.
-- [ ] LLM use for news tagging and questions. `.env.example` has settings for Claude, turned off (`LLM_PROVIDER=none`).
+- [ ] Whether to switch the LLM on. It is off by default, costs money and sends data to Anthropic.
+- [ ] How long `audit_log` keeps questions. Nothing deletes them.
 - [ ] Project licence.
 
 **Watch out for:**
@@ -220,7 +249,9 @@ Docker Hub registry, docs.spring.io. Python versions came from endoflife.date.
 - The made-up closure replaces the live value of Bab el-Mandeb while the simulator runs.
 - In the demo, scores of simulated vessels say `SIMULATED`, or `SYNTHETIC` when made-up headlines count.
 - GDELT refuses most requests (429), so live news can be missing for hours. The dashboard then shows `gdelt: down`.
-- News severity is a rough keyword rule, and some articles are not about shipping.
+- Without an LLM, news severity is a rough keyword rule.
+- `/ask` has no rate limit. Add one before others can reach the services.
+- Views with predicted delays always show the origin `SYNTHETIC` while the arrival model is trained on synthetic data.
 - With `DEMO_MODE=auto`, signals are live while the default vessels are simulated. Congestion at the Indian ports is simulated.
 - A database that is frozen, not just stopped, can hang a request: JDBC has no read timeout. Stopped is handled within 5
   seconds.
@@ -231,11 +262,9 @@ Docker Hub registry, docs.spring.io. Python versions came from endoflife.date.
 - No authentication is planned. Keep services bound to localhost.
 - PostgreSQL 18 images keep data in `/var/lib/postgresql/18/docker`, so mount the volume at `/var/lib/postgresql`, not at
   `/var/lib/postgresql/data`.
-- Settings under "Not read by any service yet" in `.env.example` do nothing so far.
 - PostgreSQL keeps its first password. After changing `POSTGRES_PASSWORD`, run reset.
 - Ports, chokepoints and risk weights are demo seed. Without the `demo` context these tables are empty.
 - Anchorages are made-up rectangles and chokepoint radii are estimates. `danish_straits` covers only the Oresund.
-- `ml_reader` and `app_readonly` cannot log in or read anything until phases 10 and 9 grant it.
 - Contract lint passes with 12 warnings: no licence, localhost servers, and operations with no 4XX response.
 
 ## How to verify
@@ -250,8 +279,9 @@ Docker Hub registry, docs.spring.io. Python versions came from endoflife.date.
 6. `docker compose exec db psql -U shipradar -d shipradar -c "select count(*) from port"` returns 12.
 7. `select count(*) from vessel_position` grows every 4 seconds, also without internet access.
 8. For live data set `AIS_PROVIDER=digitraffic` in `.env` and run start: over 100 vessels within 2 minutes.
-9. `curl -N http://localhost:8080/api/v1/stream/vessels` prints events. Swagger lists 13 paths.
-10. stop removes the containers and keeps the data. reset asks first, then deletes the data and starts again.
+9. `curl -N http://localhost:8080/api/v1/stream/vessels` prints events. Swagger lists 16 paths.
+10. Click a suggestion on http://localhost:4200/ask: a table and the SQL appear, and a chart for most questions.
+11. stop removes the containers and keeps the data. reset asks first, then deletes the data and starts again.
 
-Tests and lint: see "Tests" in the [README](../README.md). Expected: ml 76, backend 252 and web 54 tests pass, and contract
+Tests and lint: see "Tests" in the [README](../README.md). Expected: ml 139, backend 470 and web 68 tests pass, and contract
 lint exits with code 0.

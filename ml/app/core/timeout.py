@@ -8,19 +8,23 @@ log = logging.getLogger(__name__)
 
 
 class TimeoutMiddleware:
-    """Answers 504 when a request takes too long.
+    """Answers 504 when a request takes too long. `longer` has the paths with their own limit.
 
     A calculation that already runs in a worker thread cannot be stopped. Its result is dropped.
     """
 
-    def __init__(self, app: ASGIApp, seconds: float) -> None:
+    def __init__(
+        self, app: ASGIApp, seconds: float, longer: dict[str, float] | None = None
+    ) -> None:
         self.app = app
         self.seconds = seconds
+        self.longer = longer or {}
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        seconds = self.longer.get(scope["path"], self.seconds)
         started = False
         timed_out = False
 
@@ -32,7 +36,7 @@ class TimeoutMiddleware:
 
         task = asyncio.create_task(self.app(scope, receive, send_in_time))
         try:
-            done, _ = await asyncio.wait({task}, timeout=self.seconds)
+            done, _ = await asyncio.wait({task}, timeout=seconds)
         except asyncio.CancelledError:
             task.cancel()
             raise

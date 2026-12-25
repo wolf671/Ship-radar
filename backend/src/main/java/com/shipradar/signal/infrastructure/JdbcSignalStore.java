@@ -2,6 +2,7 @@ package com.shipradar.signal.infrastructure;
 
 import com.shipradar.common.domain.DataOrigin;
 import com.shipradar.common.infrastructure.Rows;
+import com.shipradar.language.api.LanguageProvider;
 import com.shipradar.signal.application.SignalBatch;
 import com.shipradar.signal.application.SignalBatch.PortDay;
 import com.shipradar.signal.application.SignalStore;
@@ -11,7 +12,9 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.json.JsonMapper;
@@ -77,6 +80,23 @@ class JdbcSignalStore implements SignalStore {
                         DataOrigin.leastReal(Arrays.stream((String[]) rs.getArray("origins").getArray())
                                 .map(DataOrigin::valueOf).toList())))
                 .list();
+    }
+
+    @Override
+    public Map<String, NewsTag> llmTags(String source, List<String> externalIds) {
+        if (externalIds.isEmpty()) {
+            return Map.of();
+        }
+        return jdbc.sql("""
+                SELECT external_id, severity, related_locode, related_chokepoint,
+                       (payload -> 'tags' ->> 'relevant')::boolean AS relevant, payload -> 'tags' ->> 'category' AS category
+                FROM signal_event
+                WHERE source = :source AND external_id IN (:ids) AND payload -> 'tags' ->> 'provider' = 'anthropic'
+                """).param("source", source).param("ids", externalIds)
+                .query((rs, row) -> Map.entry(rs.getString("external_id"), new NewsTag(rs.getDouble("severity"),
+                        rs.getString("related_locode"), rs.getString("related_chokepoint"), rs.getBoolean("relevant"),
+                        rs.getString("category"), LanguageProvider.ANTHROPIC)))
+                .stream().collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
     @Override

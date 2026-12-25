@@ -5,6 +5,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Phase 9: questions in plain language. The page "Ask" and `POST /api/v1/ask` turn a question into SQL, check it and show a table, a chart and
+  the SQL. Eight questions work without an LLM.
+- One sentence that explains a MEDIUM or HIGH score in the vessel panel, from `GET /api/v1/vessels/{mmsi}/explanation`.
+- News tags from ml: relevance, places, category and severity.
+- Claude as an optional LLM: `LLM_PROVIDER`, `LLM_MODEL` and `ANTHROPIC_API_KEY`. The default is `none`, which contacts nobody.
+- Schema `reporting` with five views, the only thing the database user `app_readonly` can read. `docs/SECURITY.md`.
 - Phase 8: predicted arrival. A LightGBM model, trained on synthetic voyages, predicts the hours to arrival and names the three inputs that
   moved the prediction most. The vessel panel compares it with the reported ETA.
 - `ml/training/train_eta.py`, which compares the model with two baselines and writes a model card.
@@ -44,6 +50,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `LIVE_OTHER` data origin for live data from providers other than Digitraffic.
 
 ### Changed
+- ml contract 0.4.0: `/v1/explain`, `/v1/news/tag` and `/v1/ask/sql` have final requests and answers, and fall back to templates instead of
+  answering 503.
+- News that an LLM or the keyword rules call irrelevant no longer count in a score.
 - Risk scores have a seventh component, `predicted_delay` (0.15). The other weights shrink to 85%. Weights in `app_config` that were changed by
   hand stay as they are, but are ignored until they name all seven components.
 - Scores have `etaHours` and `delayHours`, also without the model: then from distance and mean speed.

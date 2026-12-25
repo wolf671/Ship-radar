@@ -32,6 +32,7 @@
   <app-vessel-panel
     [vessel]="vessel()"
     [live]="live()"
+    [explanation]="explanation()"
     [failed]="detail.error() !== undefined"
     (closed)="select(null)"
   />

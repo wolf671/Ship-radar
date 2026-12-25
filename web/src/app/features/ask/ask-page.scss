@@ -1,0 +1,84 @@
+form {
+  align-items: baseline;
+  display: flex;
+  gap: 12px;
+}
+
+mat-form-field {
+  flex: 1;
+}
+
+h3 {
+  font: var(--mat-sys-title-large);
+  margin: 24px 0 0;
+}
+
+h4 {
+  font: var(--mat-sys-title-small);
+  margin: 16px 0 4px;
+}
+
+.chart {
+  font: var(--mat-sys-body-small);
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+
+  li {
+    align-items: center;
+    display: grid;
+    gap: 8px;
+    grid-template-columns: minmax(6rem, 14rem) 1fr 4rem;
+    padding: 2px 0;
+  }
+}
+
+.label {
+  overflow-wrap: anywhere;
+}
+
+.bar span {
+  background: var(--mat-sys-primary);
+  border-radius: 0 4px 4px 0;
+  display: block;
+  height: 16px;
+}
+
+.value,
+.number {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+table {
+  border-collapse: collapse;
+  font: var(--mat-sys-body-medium);
+  width: 100%;
+}
+
+th,
+td {
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+  padding: 8px 12px;
+}
+
+th:not(.number),
+td:not(.number) {
+  text-align: left;
+}
+
+details {
+  margin: 16px 0;
+}
+
+summary {
+  cursor: pointer;
+}
+
+pre {
+  background: var(--mat-sys-surface-container);
+  border-radius: 4px;
+  font-size: 0.8rem;
+  padding: 12px;
+  white-space: pre-wrap;
+}

@@ -14,7 +14,10 @@
         <app-risk-badge [level]="risk.riskLevel" />
         <app-origin-badge [origin]="risk.dataOrigin" />
       </p>
-      <p class="reason">{{ risk.topReason }}</p>
+      <p class="reason">{{ explanation()?.explanation ?? risk.topReason }}</p>
+      @if (explanation()?.provider === 'anthropic') {
+        <p class="note ai">Written by AI from the points below. It can be wrong.</p>
+      }
       <h3 id="parts">What adds to the score</h3>
       <ul class="parts" aria-labelledby="parts">
         @for (part of parts(); track part.name) {
@@ -81,13 +84,16 @@
         </ul>
         @if (risk.etaModelOrigin === 'SYNTHETIC') {
           <p class="note warning">
-            Model trained on synthetic data. Nobody knows how accurate it is for real voyages. Not for navigation.
+            Model trained on synthetic data. Nobody knows how accurate it is for real voyages. Not
+            for navigation.
           </p>
         } @else {
           <p class="note">Model trained on {{ risk.etaModelOrigin }} data. Not for navigation.</p>
         }
       } @else {
-        <p class="note">Remaining distance at the mean speed of the last 6 hours. Not for navigation.</p>
+        <p class="note">
+          Remaining distance at the mean speed of the last 6 hours. Not for navigation.
+        </p>
       }
     </section>
   }

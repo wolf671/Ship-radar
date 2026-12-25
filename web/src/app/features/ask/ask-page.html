@@ -1,0 +1,89 @@
+<h2>Ask</h2>
+<form (submit)="$event.preventDefault(); ask(question.value)">
+  <mat-form-field>
+    <mat-label>Question about ships, ports, risk or delays</mat-label>
+    <input matInput #question name="question" maxlength="500" autocomplete="off" [value]="text()" />
+  </mat-form-field>
+  <button matButton="filled" [disabled]="resource.isLoading()">Ask</button>
+</form>
+<mat-chip-set aria-label="Suggested questions">
+  @for (suggestion of suggestions; track suggestion) {
+    <mat-chip-option
+      [selectable]="false"
+      [disabled]="resource.isLoading()"
+      (click)="ask(suggestion)"
+    >
+      {{ suggestion }}
+    </mat-chip-option>
+  }
+</mat-chip-set>
+
+<div aria-live="polite">
+  @if (resource.isLoading()) {
+    <app-loading />
+  } @else if (error(); as message) {
+    <app-empty-state title="No answer">{{ message }}</app-empty-state>
+  } @else if (answer(); as a) {
+    <section aria-label="Answer">
+      <h3>{{ a.question }}</h3>
+      <p>
+        {{ a.explanation }}
+        @for (origin of a.dataOrigins; track origin) {
+          <app-origin-badge [origin]="origin" />
+        }
+      </p>
+      @if (a.provider === 'anthropic') {
+        <p class="credit">AI wrote the query. It can misread a question, so check the SQL below.</p>
+      }
+
+      @if (chart(); as c) {
+        <h4 id="chart">{{ c.title }}</h4>
+        <ul class="chart" aria-labelledby="chart">
+          @for (bar of c.bars; track $index) {
+            <li>
+              <span class="label">{{ bar.label }}</span>
+              <span class="bar" aria-hidden="true"><span [style.width.%]="bar.width"></span></span>
+              <span class="value">{{ bar.value }}</span>
+            </li>
+          }
+        </ul>
+        @if (c.left > 0) {
+          <p class="credit">{{ c.left }} more in the table</p>
+        }
+      }
+
+      @if (a.rows.length > 0) {
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                @for (column of a.columns; track $index) {
+                  <th scope="col" [class.number]="numeric()[$index]">{{ heading(column) }}</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of a.rows; track $index) {
+                <tr>
+                  @for (value of row; track $index) {
+                    <td [class.number]="numeric()[$index]">{{ show(value) }}</td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (a.truncated) {
+          <p class="credit">Only the first {{ a.rows.length }} rows are shown.</p>
+        }
+      } @else {
+        <app-empty-state title="No results">The query found nothing that matches.</app-empty-state>
+      }
+
+      <details>
+        <summary>SQL</summary>
+        <pre><code>{{ a.sql }}</code></pre>
+      </details>
+    </section>
+  }
+</div>

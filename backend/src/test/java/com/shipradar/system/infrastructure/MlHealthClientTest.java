@@ -66,7 +66,7 @@ class MlHealthClientTest {
 
     private MlHealthClient client(Duration timeout) {
         URI baseUrl = URI.create("http://localhost:" + server.getAddress().getPort());
-        return new MlHealthClient(RestClient.builder(), new MlProperties(baseUrl, timeout));
+        return new MlHealthClient(RestClient.builder(), new MlProperties(baseUrl, timeout, timeout));
     }
 
     private void respond(int status, String body, long delayMillis) {

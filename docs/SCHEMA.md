@@ -46,7 +46,7 @@ Triggers: `trg_app_config_audit` (fn_audit), `trg_app_config_updated_at` (fn_set
 
 ## audit_log
 
-Change history, written only by fn_audit.
+Change history, written by fn_audit. Rows with table_name ask are questions with their generated SQL, written by backend.
 
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
@@ -240,6 +240,104 @@ Constraints:
 - `CHECK ((vessels_waiting >= 0))`
 
 Triggers: `trg_port_congestion_daily_updated_at` (fn_set_updated_at)
+
+## reporting.v_congestion_trend (view)
+
+Per port, day and source, for 90 days. Source ais has ships_waiting, source portwatch has port_calls.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `port_locode` | text | yes |  |  |
+| `port_name` | text | yes |  |  |
+| `day` | date | yes |  |  |
+| `ships_waiting` | integer | yes |  |  |
+| `median_wait_hours` | numeric | yes |  |  |
+| `port_calls` | integer | yes |  |  |
+| `source` | text | yes |  |  |
+| `data_origin` | text | yes |  |  |
+
+## reporting.v_delay_by_route (view)
+
+Per route: hours of delay against the reported arrival. Actual for voyages that arrived in the last 30 days, predicted for ships at sea.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `route` | text | yes |  |  |
+| `origin_locode` | text | yes |  |  |
+| `destination_locode` | text | yes |  |  |
+| `voyages` | bigint | yes |  |  |
+| `arrived_voyages` | bigint | yes |  |  |
+| `avg_delay_hours` | numeric | yes |  |  |
+| `max_delay_hours` | numeric | yes |  |  |
+| `data_origin` | text | yes |  |  |
+| `eta_model_origin` | text | yes |  | Origin of the training data behind the predicted delays. Null without any |
+
+## reporting.v_port_risk_summary (view)
+
+One row per port: ships on their way to it with their risk, and the latest count of ships waiting.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `port_locode` | text | yes |  |  |
+| `port_name` | text | yes |  |  |
+| `country` | text | yes |  |  |
+| `inbound_ships` | bigint | yes |  |  |
+| `avg_risk_score` | numeric | yes |  |  |
+| `max_risk_score` | numeric | yes |  |  |
+| `high_risk_ships` | bigint | yes |  |  |
+| `medium_risk_ships` | bigint | yes |  |  |
+| `ships_waiting` | integer | yes |  |  |
+| `waiting_day` | date | yes |  |  |
+| `data_origin` | text | yes |  |  |
+
+## reporting.v_risk_flat (view)
+
+One row per ship with its latest risk score, from 0 to 100. The points of each factor add up to it.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `mmsi` | integer | yes |  |  |
+| `vessel_name` | text | yes |  |  |
+| `risk_score` | numeric | yes |  |  |
+| `risk_level` | text | yes |  | LOW, MEDIUM (from 40) or HIGH (from 70) |
+| `top_reason` | text | yes |  |  |
+| `congestion_points` | numeric | yes |  |  |
+| `weather_points` | numeric | yes |  |  |
+| `chokepoint_points` | numeric | yes |  |  |
+| `speed_drop_points` | numeric | yes |  |  |
+| `news_points` | numeric | yes |  |  |
+| `disaster_points` | numeric | yes |  |  |
+| `delay_points` | numeric | yes |  |  |
+| `destination_locode` | text | yes |  |  |
+| `destination_port` | text | yes |  |  |
+| `eta_hours` | numeric | yes |  |  |
+| `delay_hours` | numeric | yes |  | Predicted arrival minus reported arrival. Negative means early |
+| `anomaly_flag` | boolean | yes |  |  |
+| `last_seen_at` | timestamp with time zone | yes |  |  |
+| `scored_at` | timestamp with time zone | yes |  |  |
+| `data_origin` | text | yes |  | LIVE_DIGITRAFFIC, LIVE_OTHER, REPLAY, SIMULATED, SYNTHETIC or PAID_TRIAL |
+| `eta_model_origin` | text | yes |  | Origin of the training data behind eta_hours and delay_hours. Null without the model |
+
+## reporting.v_vessel_latest (view)
+
+Ships seen in the last 24 hours with their latest position. Risk is null before the first score.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `mmsi` | integer | yes |  |  |
+| `vessel_name` | text | yes |  |  |
+| `ship_type` | integer | yes |  |  |
+| `length_m` | double precision | yes |  |  |
+| `reported_destination` | text | yes |  |  |
+| `reported_eta` | timestamp with time zone | yes |  |  |
+| `lat` | double precision | yes |  |  |
+| `lon` | double precision | yes |  |  |
+| `speed_knots` | double precision | yes |  |  |
+| `course_degrees` | double precision | yes |  |  |
+| `last_seen_at` | timestamp with time zone | yes |  |  |
+| `risk_score` | numeric | yes |  |  |
+| `risk_level` | text | yes |  |  |
+| `data_origin` | text | yes |  |  |
 
 ## risk_score
 
@@ -480,8 +578,9 @@ Triggers: `trg_voyage_audit` (fn_audit), `trg_voyage_updated_at` (fn_set_updated
 - `fn_audit()` returns `trigger`
 - `fn_purge_old_positions(hours integer DEFAULT 48)` returns `bigint`
 - `fn_set_updated_at()` returns `trigger`
+- `reporting.least_real(origins text[])` returns `text`
 
 ## Roles
 
-- `app_readonly`: no login yet, statement_timeout=5s, default_transaction_read_only=on
-- `ml_reader`: no login yet, default_transaction_read_only=on, statement_timeout=60s
+- `app_readonly`: statement_timeout=5s, default_transaction_read_only=on, search_path=reporting, temp_file_limit=100MB
+- `ml_reader`: default_transaction_read_only=on, statement_timeout=60s

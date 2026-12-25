@@ -59,6 +59,23 @@ describe('VesselPanel', () => {
     expect(element().querySelector('app-risk-gauge')).toBeNull();
   });
 
+  it('shows the explanation in place of the main reason and says when an AI wrote it', () => {
+    const explanation = {
+      mmsi: 999000001,
+      explanation: '<b>Long queues</b> at the port.',
+      provider: 'anthropic',
+      modelVersion: 'rule-1',
+      dataOrigin: 'SYNTHETIC',
+    };
+    show({ ...DETAIL, risk: RISK }, { explanation });
+    expect(text()).toContain('<b>Long queues</b> at the port.');
+    expect(text()).not.toContain('Port is congested');
+    expect(text()).toContain('Written by AI');
+
+    show({ ...DETAIL, risk: RISK }, { explanation: { ...explanation, provider: 'template' } });
+    expect(text()).not.toContain('Written by AI');
+  });
+
   it('shows the score, its reason and its own origin', () => {
     show({ ...DETAIL, risk: RISK, predictedEta: '2026-12-26T12:30:00Z' });
     const gauge = element().querySelector('[role=meter]')!;
@@ -86,7 +103,10 @@ describe('VesselPanel', () => {
 
   it('shows unusual behaviour and the fallback scorer', () => {
     const anomalyReasons = ['No AIS signal for 45 minutes', '<b>x</b>'];
-    show({ ...DETAIL, risk: { ...RISK, scorer: 'RULE_FALLBACK', anomalyFlag: true, anomalyReasons } });
+    show({
+      ...DETAIL,
+      risk: { ...RISK, scorer: 'RULE_FALLBACK', anomalyFlag: true, anomalyReasons },
+    });
     expect(text()).toContain('Scored by RULE_FALLBACK, model rule-1');
     const items = [...element().querySelectorAll('.anomalies li')].map((li) => li.textContent);
     expect(items).toEqual(anomalyReasons);
@@ -102,7 +122,11 @@ describe('VesselPanel', () => {
     expect(items).toEqual(etaReasons);
     expect(text()).toContain('Model trained on synthetic data');
 
-    show({ ...DETAIL, risk: { ...risk, etaModelOrigin: 'LIVE_DIGITRAFFIC' }, predictedEta: '2026-12-26T12:30:00Z' });
+    show({
+      ...DETAIL,
+      risk: { ...risk, etaModelOrigin: 'LIVE_DIGITRAFFIC' },
+      predictedEta: '2026-12-26T12:30:00Z',
+    });
     expect(text()).not.toContain('synthetic');
     expect(text()).toContain('Model trained on LIVE_DIGITRAFFIC data');
   });

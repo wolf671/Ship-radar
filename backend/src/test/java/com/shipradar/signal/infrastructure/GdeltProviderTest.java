@@ -13,6 +13,10 @@ import com.shipradar.signal.application.SignalProvider;
 import com.shipradar.signal.domain.SignalEvent;
 import java.time.Instant;
 import java.util.List;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -99,5 +103,24 @@ class GdeltProviderTest extends HttpSourceTest {
                     .put("seendate", "20261225T080000Z");
         }
         return GdeltProvider.parse(answer, now(), DataOrigin.LIVE_OTHER);
+    }
+
+    /** ml uses the same rules, see ml/app/llm/news.py. */
+    @Test
+    void keywordRulesMatchTheContract() throws Exception {
+        JsonNode vectors = JSON.readTree(Files.readString(Path.of("../contracts/test-vectors/news-tags.json")));
+        for (JsonNode headline : vectors.path("headlines")) {
+            String title = headline.path("title").asString();
+            SignalEvent event = GdeltProvider.parse(JSON.valueToTree(Map.of("articles", List.of(Map.of("title", title)))),
+                    now(), DataOrigin.LIVE_OTHER).getFirst();
+
+            List<String> locations = new ArrayList<>();
+            headline.path("locations").forEach(location -> locations.add(location.asString()));
+            assertThat(event.severity()).as(title).isEqualTo(headline.path("severity").asDouble());
+            assertThat(event.locode()).as(title).isEqualTo(
+                    locations.stream().filter(l -> l.equals(l.toUpperCase())).findFirst().orElse(null));
+            assertThat(event.chokepoint()).as(title).isEqualTo(
+                    locations.stream().filter(l -> !l.equals(l.toUpperCase())).findFirst().orElse(null));
+        }
     }
 }

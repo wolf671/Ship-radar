@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
-import { VesselDetail } from '../../core/api/models';
+import { Explanation, VesselDetail } from '../../core/api/models';
 import { LiveVessel } from '../../core/api/vessel-store';
 import { KnotsPipe } from '../../shared/pipes/knots-pipe';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time-pipe';
@@ -45,6 +45,8 @@ export class VesselPanel {
   readonly vessel = input.required<VesselDetail | undefined>();
   /** The newest values from the stream */
   readonly live = input<LiveVessel>();
+  /** Shown in place of the main reason */
+  readonly explanation = input<Explanation>();
   readonly failed = input(false);
   readonly closed = output<void>();
 
@@ -62,7 +64,11 @@ export class VesselPanel {
     const parts = Object.entries(this.vessel()?.risk?.components ?? {});
     const full = Math.max(FULL_BAR, ...parts.map(([, points]) => points));
     return parts
-      .map(([key, points]) => ({ name: PART_NAMES[key] ?? key, points, width: (100 * points) / full }))
+      .map(([key, points]) => ({
+        name: PART_NAMES[key] ?? key,
+        points,
+        width: (100 * points) / full,
+      }))
       .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
   });
 }

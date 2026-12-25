@@ -1,0 +1,12 @@
+{
+  "description": "Headlines and what the keyword rules make of them. Used by the tests of ml and backend.",
+  "headlines": [
+    {"title": "Dockworkers announce two-day strike at Colombo port", "locations": ["LKCMB"], "category": "LABOUR", "severity": 0.3, "relevant": true},
+    {"title": "Tanker reports attack near Bab el-Mandeb", "locations": ["bab_el_mandeb"], "category": "SECURITY", "severity": 0.3, "relevant": true},
+    {"title": "Strait of Hormuz closure keeps tankers waiting", "locations": ["hormuz"], "category": "OTHER", "severity": 0.3, "relevant": true},
+    {"title": "Storm warning issued for ships near Chennai port", "locations": ["INMAA"], "category": "WEATHER", "severity": 0.3, "relevant": true},
+    {"title": "Port congestion spreads as ships avoid the Red Sea and Suez", "locations": ["bab_el_mandeb", "suez"], "category": "CONGESTION", "severity": 0.3, "relevant": true},
+    {"title": "JNPT and Mundra report record exports", "locations": ["INNSA", "INMUN"], "category": "OTHER", "severity": 0.1, "relevant": true},
+    {"title": "Local football club wins the cup", "locations": [], "category": "OTHER", "severity": 0.1, "relevant": false}
+  ]
+}

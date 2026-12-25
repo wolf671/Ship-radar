@@ -25,6 +25,11 @@ services:
     build: ./ml
     environment:
       ETA_MODEL_VERSION: ${ETA_MODEL_VERSION:-}
+      DEMO_MODE: ${DEMO_MODE:-auto}
+      LLM_PROVIDER: ${LLM_PROVIDER:-none}
+      LLM_MODEL: ${LLM_MODEL:-claude-haiku-5-5}
+      # Only this service gets the key
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     ports:
       - "127.0.0.1:${ML_PORT:-8000}:8000"
     healthcheck:

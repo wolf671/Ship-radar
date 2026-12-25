@@ -36,6 +36,7 @@ class SignalPoller {
     private final CongestionService congestion;
     private final SimulatedIncidents incidents;
     private final SignalStore store;
+    private final NewsTagger tagger;
     private final DataSourceStatusPort status;
     private final TransactionTemplate transaction;
     private final SignalProperties properties;
@@ -45,12 +46,13 @@ class SignalPoller {
     private volatile boolean stopping;
 
     SignalPoller(List<SignalProvider> providers, CongestionService congestion, SimulatedIncidents incidents,
-            SignalStore store, DataSourceStatusPort status, TransactionTemplate transaction,
+            SignalStore store, NewsTagger tagger, DataSourceStatusPort status, TransactionTemplate transaction,
             SignalProperties properties, SystemProperties system, JsonMapper json) {
         this.providers = providers;
         this.congestion = congestion;
         this.incidents = incidents;
         this.store = store;
+        this.tagger = tagger;
         this.status = status;
         this.transaction = transaction;
         this.properties = properties;
@@ -141,7 +143,7 @@ class SignalPoller {
     }
 
     SignalBatch batch(SignalProvider provider) {
-        return offline ? fixture(provider, Instant.now()) : provider.fetch(Instant.now());
+        return tagger.tag(provider.name(), offline ? fixture(provider, Instant.now()) : provider.fetch(Instant.now()));
     }
 
     /** Recorded events, with their times moved to the present. */

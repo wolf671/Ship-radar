@@ -75,7 +75,8 @@ class MlScoringClientTest {
     }
 
     private MlScoringClient client(Duration readTimeout) {
-        return new MlScoringClient(RestClient.builder(), new MlProperties(URI.create(ml.baseUrl()), Duration.ofSeconds(1)),
+        return new MlScoringClient(RestClient.builder(), new MlProperties(URI.create(ml.baseUrl()), Duration.ofSeconds(1),
+                        Duration.ofSeconds(1)),
                 new RiskProperties(true, Duration.ofSeconds(1), readTimeout, Duration.ofMillis(1),
                         Duration.ofSeconds(30)), () -> now);
     }

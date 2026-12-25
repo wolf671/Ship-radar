@@ -54,6 +54,21 @@ export class MapPage {
   protected readonly vessel = computed(() =>
     this.detail.hasValue() ? this.detail.value() : undefined,
   );
+  /** Changes with the level or the model, not with every score: each sentence of an LLM costs money. */
+  private readonly toExplain = computed(
+    () => {
+      const vessel = this.vessel();
+      const risk = vessel?.risk;
+      return vessel && risk && risk.riskLevel !== 'LOW'
+        ? { mmsi: vessel.mmsi, level: risk.riskLevel, model: risk.modelVersion }
+        : undefined;
+    },
+    { equal: (a, b) => a?.mmsi === b?.mmsi && a?.level === b?.level && a?.model === b?.model },
+  );
+  private readonly explanationResource = this.api.explanation(this.toExplain);
+  protected readonly explanation = computed(() =>
+    this.explanationResource.hasValue() ? this.explanationResource.value() : undefined,
+  );
   protected readonly track = computed(() =>
     this.trackResource.hasValue() ? this.trackResource.value() : undefined,
   );

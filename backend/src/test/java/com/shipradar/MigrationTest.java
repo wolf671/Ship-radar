@@ -59,6 +59,9 @@ class MigrationTest {
             liquibase.update(demo, new LabelExpression());
             int applied = count(db, "databasechangelog");
 
+            liquibase.rollback(4, demo, new LabelExpression());
+            assertThat(db.sql("SELECT to_regnamespace('reporting') IS NULL").query(Boolean.class).single()).isTrue();
+
             liquibase.rollback(7, demo, new LabelExpression());
             assertThat(tables(db)).doesNotContain("sea_route", "eta_sample");
 

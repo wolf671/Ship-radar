@@ -2,11 +2,24 @@ package com.shipradar.signal.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import com.shipradar.DatabaseTest;
 import com.shipradar.common.domain.DataOrigin;
+import com.shipradar.language.api.LanguageProvider;
+import com.shipradar.language.application.LanguageModel;
+import com.shipradar.language.application.LanguageModel.Headline;
+import com.shipradar.language.application.LanguageModel.TaggedNews;
+import com.shipradar.language.application.LanguageModel.Tags;
+import com.shipradar.risk.application.MlScorer.MlUnavailableException;
 import com.shipradar.signal.application.SignalBatch.PortDay;
 import com.shipradar.signal.application.SignalStore.Cell;
+import com.shipradar.signal.application.SignalStore.NewsTag;
 import com.shipradar.signal.application.SignalStore.Waiting;
 import com.shipradar.signal.domain.SignalEvent;
 import com.shipradar.signal.domain.SignalType;
@@ -19,6 +32,8 @@ import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -58,8 +73,61 @@ class SignalPollerTest {
     @Autowired
     private JdbcClient jdbc;
 
+    private final LanguageModel ml = mock(LanguageModel.class);
+
+    private SignalBatch tagged(String... titles) {
+        List<SignalEvent> news = Stream.of(titles).map(title -> new SignalEvent(SignalType.NEWS, title, 0.3, title, null,
+                null, "LKCMB", null, Instant.now(), Instant.now().plusSeconds(3600), Map.of("domain", "a.example"),
+                DataOrigin.LIVE_OTHER)).toList();
+        return new NewsTagger(store, ml).tag("news", new SignalBatch(news, List.of(), false));
+    }
+
+    private void answer(LanguageProvider provider) {
+        when(ml.tag(any())).thenAnswer(call -> new TaggedNews(call.<List<Headline>>getArgument(0).stream()
+                .map(h -> new Tags(h.id(), !h.title().equals("cup"), List.of("suez", "INNSA", "hormuz"), "SECURITY", 0.8))
+                .toList(), provider));
+    }
+
+    @Test
+    void anLlmTagsEachHeadlineOnce() {
+        answer(LanguageProvider.ANTHROPIC);
+        store.save("news", tagged("a", "cup"), Instant.now());
+
+        assertThat(store.llmTags("news", List.of("a", "cup", "b"))).containsOnly(
+                Map.entry("a", new NewsTag(0.8, "INNSA", "suez", true, "SECURITY", LanguageProvider.ANTHROPIC)),
+                Map.entry("cup", new NewsTag(0, "INNSA", "suez", false, "SECURITY", LanguageProvider.ANTHROPIC)));
+        assertThat(tagged("a", "b").events()).allSatisfy(event -> assertThat(event.severity()).isEqualTo(0.8));
+        verify(ml).tag(List.of(new Headline("1", "b", "a.example")));
+        verify(ml, times(2)).tag(any());
+    }
+
+    @Test
+    void headlinesWithKeywordTagsAreAskedAgain() {
+        answer(LanguageProvider.TEMPLATE);
+        store.save("news", tagged("a"), Instant.now());
+        assertThat(store.llmTags("news", List.of("a"))).isEmpty();
+    }
+
+    @Test
+    void headlinesGoToMlInTensAndKeepTheirKeywordTagsAfterAFailure() {
+        String[] titles = IntStream.range(0, 25).mapToObj(i -> "title " + i).toArray(String[]::new);
+        answer(LanguageProvider.ANTHROPIC);
+        assertThat(tagged(titles).events()).hasSize(25);
+        verify(ml, times(3)).tag(any());
+
+        reset(ml);
+        when(ml.tag(any())).thenThrow(new MlUnavailableException("down", true));
+        assertThat(tagged(titles).events()).hasSize(25).allSatisfy(event -> {
+            assertThat(event.severity()).isEqualTo(0.3);
+            assertThat(event.locode()).isEqualTo("LKCMB");
+        });
+        verify(ml, times(1)).tag(any());
+    }
+
     private SignalPoller offline() {
-        return new SignalPoller(providers, congestion, incidents, store, status, transaction, properties,
+        when(ml.tag(any())).thenThrow(new MlUnavailableException("down", true));
+        NewsTagger tagger = new NewsTagger(store, ml);
+        return new SignalPoller(providers, congestion, incidents, store, tagger, status, transaction, properties,
                 new SystemProperties("offline"), json);
     }
 

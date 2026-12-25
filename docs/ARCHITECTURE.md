@@ -1,6 +1,6 @@
 # Architecture
 
-Status: everything up to scoring exists. Predicted ETAs, explanations, news tagging and questions are still design only; see
+Status: everything described here exists; see
 [PROGRESS.md](PROGRESS.md).
 
 ## Services
@@ -193,7 +193,8 @@ ml is an enhancement, never a requirement: the map, the stream and the scores ke
 - With one run per minute, scores come from ml again at the first or second run after it is back.
 - A fallback score has the anomaly rules, but not the anomaly model. Its `eta_hours` is the remaining distance at the mean speed.
 - The UI shows which scorer was used, and `GET /api/v1/system/status` reports ml as down.
-- Explanations, news tagging and questions have no fallback. They return 503 as a `ProblemDetail`.
+- An explanation is then the main reason of the score, and news keep the keyword tags of backend. Questions return 503 as a `ProblemDetail`.
+- When ml runs but the LLM fails, or takes longer than 8 seconds, ml answers with its templates.
 - The rules exist twice (Python and Java). Both test suites check the same cases in
   `contracts/test-vectors`.
 
@@ -240,17 +241,39 @@ Tables are listed in [SCHEMA.md](SCHEMA.md), and the origin of the seed data in 
   into `audit_log`. Backend sets the actor at the start of each writing transaction. Changes made outside backend are
   logged under the database user.
 - **Retention:** `fn_purge_old_positions(hours)` trims `vessel_position`, 48 hours by default. Backend calls it every hour.
-- **Read-only roles:** `ml_reader` and `app_readonly` exist without login or grants. Their phases add both. A session can
-  turn `default_transaction_read_only` off, so grant these roles nothing but SELECT.
+- **Read-only roles:** `ml_reader` reads training data. `app_readonly` reads the five views in the schema `reporting` for `/ask`. Backend switches
+  their logins on. A session can turn `default_transaction_read_only` off, so grant these roles nothing but SELECT.
 
 ## Questions in plain language (`/ask`)
 
-ml turns the question into SQL and never runs it. Backend treats that SQL as untrusted: it must be a single SELECT over
-allow-listed views, and it runs under a SELECT-only role in a read-only transaction with a statement timeout and a row
-limit. The response includes the SQL so the user can check it.
+```mermaid
+sequenceDiagram
+    web->>backend: POST /api/v1/ask {question}
+    backend->>ml: POST /v1/ask/sql {question, views, functions}
+    Note over ml: one of 8 known questions, or an LLM
+    ml-->>backend: {sql, explanation}
+    Note over backend: SqlGuard: one SELECT over 5 views
+    backend->>db: as app_readonly, read-only, 5 s, 500 rows
+    backend->>db: audit_log (also when refused)
+    backend-->>web: {sql, columns, rows, dataOrigins, ...}
+```
+
+ml never runs the SQL, and backend treats it as untrusted: see [SECURITY.md](SECURITY.md). Backend tells ml the views, their columns and the
+allowed functions, so they are defined in one place. The answer names every origin in the views that were read, also for totals.
+
+## Texts from an LLM
+
+`ml/app/llm` has one interface with two clients: Anthropic, and one that never answers. Without a usable answer each caller uses its template.
+
+| Endpoint of ml | Template | Used by backend |
+|---|---|---|
+| `/v1/explain` | Main reason, and what makes the voyage longer | When a vessel panel opens. Sentences of an LLM are kept 15 minutes per vessel, model and level |
+| `/v1/news/tag` | Keywords | After each GDELT run. Tags of an LLM are kept in the payload of the event, so it sees each headline once |
+| `/v1/ask/sql` | 8 known questions | `/ask` |
 
 ## Security notes
 
+- [SECURITY.md](SECURITY.md) covers the API key, generated SQL and prompt injection.
 - No authentication is planned yet. Services should bind to localhost until that changes.
 - web and the API share one origin through nginx, so CORS stays off.
 - AIS and news text is untrusted. Angular's default escaping stays on, and none of it is treated as instructions to an LLM.

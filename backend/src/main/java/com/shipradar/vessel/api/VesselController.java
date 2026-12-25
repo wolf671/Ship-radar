@@ -5,6 +5,7 @@ import com.shipradar.common.api.PageResponse;
 import com.shipradar.common.domain.DataOrigin;
 import com.shipradar.risk.api.RiskScore;
 import com.shipradar.risk.domain.RiskLevel;
+import com.shipradar.vessel.application.ExplanationService;
 import com.shipradar.vessel.application.VesselFilter;
 import com.shipradar.vessel.application.VesselQueries;
 import jakarta.validation.constraints.Max;
@@ -23,9 +24,11 @@ import org.springframework.web.server.ResponseStatusException;
 class VesselController {
 
     private final VesselQueries vessels;
+    private final ExplanationService explanations;
 
-    VesselController(VesselQueries vessels) {
+    VesselController(VesselQueries vessels, ExplanationService explanations) {
         this.vessels = vessels;
+        this.explanations = explanations;
     }
 
     @GetMapping
@@ -54,6 +57,13 @@ class VesselController {
             @RequestParam(defaultValue = "24") @Min(1) @Max(168) int hours) {
         requireVessel(mmsi);
         return vessels.scores(mmsi, hours);
+    }
+
+    @GetMapping("/{mmsi}/explanation")
+    Explanation explanation(@PathVariable @Min(1) @Max(999_999_999) int mmsi) {
+        VesselDetail vessel = vessels.detail(mmsi).orElseThrow(VesselController::unknownVessel);
+        return explanations.explain(vessel).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "This vessel has no score yet"));
     }
 
     private void requireVessel(int mmsi) {

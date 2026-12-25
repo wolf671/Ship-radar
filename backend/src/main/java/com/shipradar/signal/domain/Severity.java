@@ -27,7 +27,7 @@ public final class Severity {
         };
     }
 
-    /** Interim rule by keyword, until ml tags the news. */
+    /** By keyword, for while ml is down. The same words as in ml/app/llm/news.py. */
     public static double news(String title) {
         String text = title.toLowerCase(Locale.ROOT);
         return NEWS_WORDS.stream().anyMatch(text::contains) ? 0.3 : 0.1;

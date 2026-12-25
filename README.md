@@ -5,6 +5,7 @@ Live vessel risk scoring: ingest AIS and context signals, score each vessel, str
 The map shows vessels moving live, with ports and chokepoints: simulated by default, or real ones from Digitraffic. It
 also works without internet access. Every vessel gets a risk score once a minute, and a
 predicted arrival when its destination is known. The arrival model is trained on synthetic voyages.
+The page "Ask" answers questions in plain language.
 See [docs/PROGRESS.md](docs/PROGRESS.md) for status and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design.
 
 ## Quick start
@@ -37,6 +38,9 @@ The first start creates `.env` from `.env.example`. Edit `.env` to change ports 
   `DIGITRAFFIC_USER` first. See [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md).
 - **Without internet:** `DEMO_MODE=offline` uses the bundled map and recorded risk signals, and contacts nobody. Keep
   `AIS_PROVIDER=simulator` with it.
+- **AI texts and free questions** are off (`LLM_PROVIDER=none`): eight known questions and fixed sentences work without them. To use Claude, set
+  `LLM_PROVIDER=anthropic` and your `ANTHROPIC_API_KEY`. This costs money and sends data to Anthropic: see
+  [docs/SECURITY.md](docs/SECURITY.md).
 - **Admin endpoints and training on real voyages** are off until you set `ADMIN_TOKEN` and `ML_READER_PASSWORD`.
 - **Port already in use:** start names the program that uses it. Stop that program, or change the port in `.env`.
 - **Changed `POSTGRES_PASSWORD`:** the database keeps its first password, so run reset. This deletes the data.

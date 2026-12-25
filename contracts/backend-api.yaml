@@ -232,11 +232,13 @@ paths:
           $ref: '#/components/responses/NotFound'
 
   /api/v1/vessels/{mmsi}/explanation:
-    x-planned: true
     get:
       tags: [vessels]
       operationId: getExplanation
-      summary: Why the vessel has its current score
+      summary: One sentence about the vessel's latest score
+      description: |
+        An LLM writes it for MEDIUM and HIGH scores when one is configured. It is then kept for 15 minutes. Otherwise it
+        comes from a template, also when ml is down.
       parameters:
         - $ref: '#/components/parameters/Mmsi'
       responses:
@@ -246,10 +248,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Explanation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '404':
-          $ref: '#/components/responses/NotFound'
-        '503':
-          $ref: '#/components/responses/MlUnavailable'
+          description: Unknown vessel, or one without a score in the last 24 hours
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
 
   /api/v1/alerts:
     x-planned: true
@@ -455,14 +461,14 @@ paths:
           $ref: '#/components/responses/BadRequest'
 
   /api/v1/ask:
-    x-planned: true
     post:
       tags: [ask]
       operationId: ask
       summary: Answer a question from the data
       description: |
-        ml drafts the SQL. Backend accepts only a single SELECT over allow-listed views and runs it with a SELECT-only
-        role in a read-only transaction, with a timeout and a row limit.
+        ml drafts the SQL. Backend accepts only a single SELECT over five allow-listed views and runs it with a
+        SELECT-only role in a read-only transaction, with a timeout of 5 seconds and a limit of 500 rows. Every question
+        is written to the audit log with its SQL. See docs/SECURITY.md.
       requestBody:
         required: true
         content:
@@ -848,32 +854,25 @@ components:
         dataOrigin:
           $ref: '#/components/schemas/DataOrigin'
 
+    LanguageProvider:
+      type: string
+      enum: [anthropic, template]
+      description: Who wrote the text or the SQL. `template` stands for fixed texts, without an LLM
+
     Explanation:
       type: object
-      required: [mmsi, riskScore, contributions, summary, modelVersion, scorer, dataOrigin]
+      required: [mmsi, explanation, provider, modelVersion, dataOrigin]
       properties:
         mmsi:
           $ref: '#/components/schemas/Mmsi'
-        riskScore:
-          type: number
-        contributions:
-          type: array
-          items:
-            type: object
-            required: [feature, value, contribution]
-            properties:
-              feature:
-                type: string
-              value:
-                type: [number, string, 'null']
-              contribution:
-                type: number
-        summary:
+        explanation:
           type: string
+          description: One sentence. Show it as text only
+        provider:
+          $ref: '#/components/schemas/LanguageProvider'
         modelVersion:
           type: string
-        scorer:
-          $ref: '#/components/schemas/Scorer'
+          description: Version of the score that it explains
         dataOrigin:
           $ref: '#/components/schemas/DataOrigin'
 
@@ -1079,12 +1078,13 @@ components:
 
     AskAnswer:
       type: object
-      required: [question, sql, explanation, columns, rows, truncated, dataOrigins]
+      required: [question, sql, explanation, columns, rows, truncated, dataOrigins, provider]
       properties:
         question:
           type: string
         sql:
           type: string
+          description: The query as it ran, before the row limit
         explanation:
           type: string
         columns:
@@ -1102,9 +1102,13 @@ components:
           description: True when the row limit cut the result
         dataOrigins:
           type: array
-          description: Every origin present in the queried views, so the UI can show a badge even for aggregates
+          description: |
+            Every origin present in the queried views, so the UI can show a badge even for aggregates. Views with predicted
+            delays add the origin of the arrival model.
           items:
             $ref: '#/components/schemas/DataOrigin'
+        provider:
+          $ref: '#/components/schemas/LanguageProvider'
 
     SystemStatus:
       type: object

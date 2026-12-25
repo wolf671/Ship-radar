@@ -19,6 +19,7 @@
         <java.version>25</java.version>
         <springdoc.version>3.3.1</springdoc.version>
         <paho.version>1.2.5</paho.version>
+        <jsqlparser.version>5.4</jsqlparser.version>
         <wiremock.version>3.13.3</wiremock.version>
     </properties>
 
@@ -56,6 +57,12 @@
             <groupId>org.eclipse.paho</groupId>
             <artifactId>org.eclipse.paho.client.mqttv3</artifactId>
             <version>${paho.version}</version>
+        </dependency>
+        <dependency>
+            <!-- Checks generated SQL before it runs -->
+            <groupId>com.github.jsqlparser</groupId>
+            <artifactId>jsqlparser</artifactId>
+            <version>${jsqlparser.version}</version>
         </dependency>
         <dependency>
             <groupId>org.postgresql</groupId>

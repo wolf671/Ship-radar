@@ -110,7 +110,10 @@ class ContractTest {
                 return Map.of("*", schema(values));
             }
             Object type = schema.get("type");
-            return type instanceof List<?> types ? types.stream().filter(t -> !"null".equals(t)).findFirst().orElseThrow() : type;
+            List<?> types = type instanceof List<?> list ? list : type == null ? List.of() : List.of(type);
+            List<?> values = types.stream().filter(t -> !"null".equals(t)).toList();
+            // Several types, or none in the generated description of a Java Object
+            return values.size() == 1 ? values.getFirst() : "any";
         }
 
         private Map<String, Object> resolve(Object value) {
