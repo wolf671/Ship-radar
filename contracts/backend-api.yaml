@@ -3,11 +3,11 @@ info:
   title: Ship Risk Radar Backend API
   version: 0.1.0
   description: |
-    Planned endpoints for the web app. These are stubs: nothing is implemented yet, and each one is refined in the phase
-    that builds it.
+    Endpoints for the web app. Implemented so far: `/api/v1/system/ping` and `/api/v1/system/status`. The others are
+    planned stubs, and each one is refined in the phase that builds it.
 
     Field names are camelCase. Every data record carries `dataOrigin`, and the UI shows a badge for anything other than
-    `LIVE_DIGITRAFFIC`. Errors are RFC 9457 problem details.
+    `LIVE_DIGITRAFFIC` and `LIVE_OTHER`. Errors are RFC 9457 problem details.
 servers:
   - url: http://localhost:8080
     description: Local development
@@ -26,6 +26,24 @@ tags:
     description: Live updates
 
 paths:
+  /api/v1/system/ping:
+    get:
+      tags: [system]
+      operationId: ping
+      summary: Check that backend answers
+      responses:
+        '200':
+          description: Backend is up
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    const: ok
+
   /api/v1/system/status:
     get:
       tags: [system]
@@ -341,7 +359,7 @@ components:
 
     DataOrigin:
       type: string
-      enum: [LIVE_DIGITRAFFIC, REPLAY, SIMULATED, SYNTHETIC, PAID_TRIAL]
+      enum: [LIVE_DIGITRAFFIC, LIVE_OTHER, REPLAY, SIMULATED, SYNTHETIC, PAID_TRIAL]
       description: Where the record came from. A derived record takes the least-real origin among its inputs.
 
     RiskLevel:
@@ -609,13 +627,16 @@ components:
 
     SystemStatus:
       type: object
-      required: [ingestMode, mlAvailable, activeScorer, providers]
+      description: |
+        Only `mlAvailable` is implemented. The other properties are absent until the ingest and scoring phases add them.
+      required: [mlAvailable]
       properties:
         ingestMode:
           type: string
           enum: [LIVE, REPLAY]
         mlAvailable:
           type: boolean
+          description: True when ml answered its health check within 2 seconds
         activeScorer:
           $ref: '#/components/schemas/Scorer'
         providers:

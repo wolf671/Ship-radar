@@ -1,0 +1,12 @@
+FROM node:24-slim AS build
+WORKDIR /src
+ENV NG_CLI_ANALYTICS=false
+COPY package.json package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
+COPY . .
+RUN npm run build
+
+FROM nginx:alpine
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /src/dist/web/browser /usr/share/nginx/html
+EXPOSE 80

@@ -1,6 +1,7 @@
 # Architecture
 
-Status: design only. Nothing described here is implemented yet; see [PROGRESS.md](PROGRESS.md).
+Status: the services, their health checks and the startup scripts exist. Ingest, scoring and streaming are still design
+only; see [PROGRESS.md](PROGRESS.md).
 
 ## Services
 
@@ -76,6 +77,17 @@ AIS "not available" values (sog 102.3, cog 360, lat 91, lon 181) become null, or
 Start with REST polling through `RestClient`, which needs no extra dependency. Digitraffic also offers MQTT
 (`wss://meri.digitraffic.fi:443/mqtt`, topics `vessels-v2/<mmsi>/location` and `/metadata`). Move to it if polling is too slow.
 
+## Running locally
+
+`docker-compose.yml` runs db, ml, backend and web. All ports are published on 127.0.0.1 only.
+
+- backend waits for a healthy db, and runs the Liquibase migrations at startup.
+- backend does not wait for ml, because it must work without it.
+- web is nginx. It serves the Angular build and passes `/api/` to backend, so the browser sees one origin and needs no
+  CORS. Buffering is off for `/api/v1/stream`.
+- `/actuator/health` covers backend and db. ml is reported by `GET /api/v1/system/status` instead, so an ml outage never
+  marks backend as unhealthy.
+
 ## Why ingest lives in Spring
 
 One writer keeps ownership of the database simple and puts validation, origin stamping and scoring in one transaction
@@ -107,6 +119,7 @@ ml is an enhancement, never a requirement: the map, the stream and the scores ke
 | Value | Meaning | Badge |
 |---|---|---|
 | `LIVE_DIGITRAFFIC` | Received live from Digitraffic | none |
+| `LIVE_OTHER` | Received live from any other provider, such as weather or news | none |
 | `PAID_TRIAL` | Real data from a commercial provider's trial | yes |
 | `REPLAY` | Real data recorded earlier and played back | yes |
 | `SIMULATED` | Produced by a scenario simulator | yes |
@@ -115,12 +128,11 @@ ml is an enhancement, never a requirement: the map, the stream and the scores ke
 1. The column is NOT NULL, has a CHECK constraint and has no default. A writer that forgets it fails.
 2. The ingest adapter sets the origin. It never changes afterwards.
 3. A derived record takes the least-real origin among its inputs, in the order of the table above, `SYNTHETIC` being the
-   least real. One simulated input is enough to make a score `SIMULATED`.
+   least real. One simulated input is enough to make a score `SIMULATED`. The two live
+   values rank equally: a score whose inputs are all live keeps the origin of its vessel position.
 4. ml requests carry no origin, because it must not affect a score. Backend matches results by `mmsi` and re-attaches it.
 5. A model trained on synthetic data says so in `GET /v1/model/info` (`training_data_origins`).
-
-**Open question:** there is no value for live data from providers other than Digitraffic, such as weather or news.
-This must be settled before those adapters are built. It is tracked in [PROGRESS.md](PROGRESS.md).
+6. A `LIVE_OTHER` record also stores the provider name in its own column, so the source can be credited and traced.
 
 ## Questions in plain language (`/ask`)
 
@@ -131,5 +143,5 @@ limit. The response includes the SQL so the user can check it.
 ## Security notes
 
 - No authentication is planned yet. Services should bind to localhost until that changes.
-- CORS allows only the web origin.
+- web and the API share one origin through nginx, so CORS stays off.
 - AIS and news text is untrusted. Angular's default escaping stays on, and none of it is treated as instructions to an LLM.

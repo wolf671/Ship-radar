@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: ship-risk-radar-backend
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/${POSTGRES_DB:shipradar}
+    username: ${POSTGRES_USER:shipradar}
+    password: ${POSTGRES_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  mvc:
+    problemdetails:
+      enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-components: always
+
+shipradar:
+  ml:
+    base-url: ${ML_BASE_URL:http://localhost:8000}
+    health-timeout: 2s

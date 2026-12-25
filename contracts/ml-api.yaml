@@ -515,7 +515,7 @@ components:
       properties:
         status:
           type: string
-          const: UP
+          const: ok
         model_loaded:
           type: boolean
 
@@ -547,7 +547,7 @@ components:
 
     DataOrigin:
       type: string
-      enum: [LIVE_DIGITRAFFIC, REPLAY, SIMULATED, SYNTHETIC, PAID_TRIAL]
+      enum: [LIVE_DIGITRAFFIC, LIVE_OTHER, REPLAY, SIMULATED, SYNTHETIC, PAID_TRIAL]
 
     Error:
       type: object

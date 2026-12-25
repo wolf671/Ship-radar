@@ -1,0 +1,7 @@
+* text=auto
+# These run on Linux or macOS and break with CRLF line endings
+*.sh text eol=lf
+*.command text eol=lf
+mvnw text eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf

@@ -31,10 +31,11 @@ Do not add Kafka or TimescaleDB.
 
 ## Data origin (hard rules)
 - Every record carries `data_origin`, one of:
-  `LIVE_DIGITRAFFIC`, `REPLAY`, `SIMULATED`, `SYNTHETIC`, `PAID_TRIAL`.
+  `LIVE_DIGITRAFFIC`, `LIVE_OTHER`, `REPLAY`, `SIMULATED`, `SYNTHETIC`, `PAID_TRIAL`.
 - Database: NOT NULL with a CHECK constraint, no default. Backend JSON: `dataOrigin`.
+- `LIVE_OTHER` is live data from any other provider. Those records also store the provider name.
 - A derived record (score, alert) takes the least-real origin among its inputs. See `docs/ARCHITECTURE.md`.
-- The UI shows a badge for every non-live record.
+- The UI shows a badge for every non-live record (anything except the two `LIVE_*` values).
 - Never present synthetic data as real, in the UI, docs, demos or metrics.
 
 ## Spring Boot 4 gotchas
@@ -75,13 +76,21 @@ Do not add Kafka or TimescaleDB.
 - Change the contract first, then the code on both sides, in the same slice.
 
 ## Security
-- Secrets only in `.env` (git-ignored). `.env.example` lists names with no secret values.
+- Secrets only in `.env` (git-ignored). `.env.example` holds names, plus a placeholder
+  password for the local database only.
 - Treat AIS text, news text, LLM output and user questions as untrusted input.
 - LLM-generated SQL runs only in backend: single SELECT, allow-listed views, SELECT-only role,
   read-only transaction, statement timeout, row limit.
 - No scraping against site terms. Use official APIs and licensed feeds, and credit them.
 - Digitraffic: send the `Digitraffic-User` header (app name only, no personal data) and show in the UI
   "Source: Fintraffic / digitraffic.fi, license CC 4.0 BY" with a link to the licence.
+
+## Startup (keep working in every phase)
+- `start.bat`, `start.command` and `start.sh` must take a clean checkout to a healthy stack. `scripts/start.ps1` and
+  `start.sh` do the same steps: change both together.
+- Every compose service has a healthcheck and publishes its port on 127.0.0.1 only.
+- Migrations and demo seed data run through Liquibase when backend starts. The scripts never touch the database.
+- Compose v2 only (`docker compose`).
 
 ## Workflow
 1. Plan first, then small vertical slices. Each slice ships with its tests.
