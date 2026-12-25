@@ -2,6 +2,7 @@
   [vessels]="filtered()"
   [ports]="ports()"
   [chokepoints]="chokepoints()"
+  [signals]="signals()"
   [track]="track()"
   [selected]="live()"
   [viewport]="viewport()"
@@ -15,6 +16,7 @@
     [origins]="origins()"
     (regionSelect)="viewport.set({ bounds: $event.bounds })"
   />
+  <app-layer-toggles [(shown)]="layers" [signals]="signals()" />
   <p class="count" role="status">
     @if (store.failed()) {
       Vessels could not be loaded
@@ -34,4 +36,9 @@
     (closed)="select(null)"
   />
 }
-<app-map-credits [online]="online()" [ais]="showsDigitraffic()" [ports]="ports().length > 0" />
+<app-map-credits
+  [online]="online()"
+  [ais]="showsDigitraffic()"
+  [ports]="ports().length > 0"
+  [signalSources]="signalSources()"
+/>

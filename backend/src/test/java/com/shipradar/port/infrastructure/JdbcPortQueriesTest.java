@@ -61,10 +61,12 @@ class JdbcPortQueriesTest {
         assertThat(ports.chokepoints()).filteredOn(c -> c.riskIdx() != null)
                 .singleElement().satisfies(c -> assertThat(c.id()).isEqualTo("bab_el_mandeb"));
 
-        assertThat(signals.list(null, null, 10, 0).items()).extracting(Signal::title)
+        assertThat(signals.list(null, null, false, 10, 0).items()).extracting(Signal::title)
                 .containsExactly("storm", "strait", "now", "old");
-        assertThat(signals.list(SignalType.CONGESTION, Instant.now().minus(Duration.ofHours(2)), 10, 0).total())
+        assertThat(signals.list(SignalType.CONGESTION, Instant.now().minus(Duration.ofHours(2)), false, 10, 0).total())
                 .isEqualTo(1);
+        assertThat(signals.list(null, null, true, 10, 0).items()).extracting(Signal::title)
+                .containsExactly("storm", "strait", "now");
     }
 
     @Test

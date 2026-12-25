@@ -7,6 +7,12 @@ import java.time.Instant;
 
 public interface SignalQueries {
 
-    /** Newest first. @param type null for all, @param since null for the last 7 days */
-    PageResponse<Signal> list(SignalType type, Instant since, int limit, int offset);
+    /**
+     * Newest first, or most severe first with {@code active}.
+     *
+     * @param type null for all
+     * @param since null for the last 7 days
+     * @param active only signals that are valid now, whenever they started
+     */
+    PageResponse<Signal> list(SignalType type, Instant since, boolean active, int limit, int offset);
 }

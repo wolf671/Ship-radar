@@ -6,6 +6,7 @@ import com.shipradar.ingest.application.PortCall;
 import com.shipradar.ingest.domain.PositionReport;
 import com.shipradar.ingest.domain.VesselStatic;
 import com.shipradar.ingest.domain.VoyageState;
+import com.shipradar.system.application.DataSourceStatusPort;
 import com.shipradar.vessel.domain.VoyageStatus;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -26,14 +27,14 @@ import org.springframework.stereotype.Repository;
 @Repository
 class JdbcIngestStore implements IngestStore {
 
-    private static final int MAX_ERROR = 500;
-
     private final JdbcTemplate template;
     private final JdbcClient jdbc;
+    private final DataSourceStatusPort status;
 
-    JdbcIngestStore(JdbcTemplate template, JdbcClient jdbc) {
+    JdbcIngestStore(JdbcTemplate template, JdbcClient jdbc, DataSourceStatusPort status) {
         this.template = template;
         this.jdbc = jdbc;
+        this.status = status;
     }
 
     @Override
@@ -154,21 +155,12 @@ class JdbcIngestStore implements IngestStore {
 
     @Override
     public void recordSuccess(String source, int records) {
-        jdbc.sql("""
-                INSERT INTO data_source_status (source, last_success_at, records_last_run) VALUES (?, now(), ?)
-                ON CONFLICT (source) DO UPDATE SET last_success_at = EXCLUDED.last_success_at,
-                    records_last_run = EXCLUDED.records_last_run
-                """).params(source, records).update();
+        status.recordSuccess(source, records);
     }
 
     @Override
     public void recordError(String source, String error, Instant at) {
-        String text = error == null ? "Unknown error" : error.substring(0, Math.min(error.length(), MAX_ERROR));
-        jdbc.sql("""
-                INSERT INTO data_source_status (source, last_error_at, last_error) VALUES (?, ?, ?)
-                ON CONFLICT (source) DO UPDATE SET last_error_at = EXCLUDED.last_error_at,
-                    last_error = EXCLUDED.last_error
-                """).params(source, time(at), text).update();
+        status.recordError(source, error, at);
     }
 
     @Override

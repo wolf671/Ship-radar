@@ -200,7 +200,7 @@ Triggers: `trg_port_call_updated_at` (fn_set_updated_at)
 
 ## port_congestion_daily
 
-Congestion per port and day.
+Congestion per port, day and source.
 
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
@@ -215,7 +215,7 @@ Congestion per port and day.
 | `updated_at` | timestamp with time zone | no | `now()` |  |
 
 Constraints:
-- `PRIMARY KEY (port_locode, day)`
+- `PRIMARY KEY (port_locode, day, source)`
 - `FOREIGN KEY (port_locode) REFERENCES port(locode)`
 - `CHECK ((data_origin = ANY (ARRAY['LIVE_DIGITRAFFIC'::text, 'LIVE_OTHER'::text, 'REPLAY'::text, 'SIMULATED'::text, 'SYNTHETIC'::text, 'PAID_TRIAL'::text])))`
 - `CHECK ((median_wait_hours >= (0)::double precision))`

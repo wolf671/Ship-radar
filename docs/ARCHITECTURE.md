@@ -111,6 +111,16 @@ the start, so all of them are visible at once.
 - `/actuator/health` covers backend and db. ml is reported by `GET /api/v1/system/status` instead, so an ml outage never
   marks backend as unhealthy.
 
+## Risk signals
+
+- **Sources** implement `SignalProvider`: weather, disasters, news and chokepoints. `CongestionService` counts vessels in our own
+  data. Endpoints, limits and severity rules: [DATA_SOURCES.md](DATA_SOURCES.md#risk-signals).
+- **`SignalPoller`** gives each source its own virtual thread, so a slow one delays nothing else. It stores a run and its
+  result in `data_source_status` in one transaction.
+- **`SignalHttp`** is the only way out: timeouts, retries, a size limit, and an exception when `DEMO_MODE=offline`.
+- **Validity:** a signal counts until `valid_to`. A run that lists every current event ends the ones that are gone. Any run
+  ends signals of the other mode, so recorded and live data of one source are never valid together.
+
 ## REST API and live stream
 
 [backend-api.yaml](../contracts/backend-api.yaml) describes every endpoint. `ContractTest` fails when it differs from the
@@ -139,6 +149,8 @@ A page should open the stream first and then load the snapshot, so it misses not
   page is reloaded.
 - **Map data:** only `MapView` talks to MapLibre. It draws vessels at most once per second. The build does not bundle
   MapLibre's worker, so `angular.json` copies it to `/assets`, and nginx serves `.mjs` as JavaScript.
+- **Signals:** `SignalStore` loads the valid signals once a minute, at most the 1,000 most severe. The layer switches only filter
+  what is loaded. Titles are shown as text, on the map through `setText`.
 - **Settings:** `/assets/config.json` holds the style address and the timeout. A deployment can replace that file without a
   new build. If it changes the map provider, the credit in `map-credits.ts` must change too.
 - **Selected vessel:** kept in the address, `/?mmsi=999000004`, so a link opens it.

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Ship Risk Radar Backend API
-  version: 0.3.0
+  version: 0.4.0
   description: |
     Endpoints for the web app. Anything marked `x-planned` is not built yet, and is refined in the phase that builds it.
     `ContractTest` in backend compares everything else with the running API.
@@ -267,7 +267,7 @@ paths:
     get:
       tags: [context]
       operationId: getPortCongestion
-      summary: Congestion per day, oldest first. Days without data are left out
+      summary: Congestion per day and source, oldest first. Days without data are left out
       parameters:
         - $ref: '#/components/parameters/Locode'
         - name: days
@@ -327,7 +327,7 @@ paths:
     get:
       tags: [context]
       operationId: listSignals
-      summary: Weather, disaster, news, chokepoint and congestion events, newest first
+      summary: Weather, disaster, news, chokepoint and congestion events
       parameters:
         - name: type
           in: query
@@ -335,10 +335,16 @@ paths:
             $ref: '#/components/schemas/SignalType'
         - name: since
           in: query
-          description: Only events that started at or after this time. Without it, the last 7 days.
+          description: Only events that started at or after this time, newest first. Without it, the last 7 days.
           schema:
             type: string
             format: date-time
+        - name: active
+          in: query
+          description: True for only the events that are valid now, most severe first. `since` is then ignored.
+          schema:
+            type: boolean
+            default: false
         - name: limit
           in: query
           schema:
@@ -872,14 +878,15 @@ components:
           type: [integer, 'null']
         source:
           type: string
-          description: Provider name
+          description: Provider name. `ais` rows have `vesselsWaiting`, `portwatch` rows have `portwatchCalls`
         dataOrigin:
           $ref: '#/components/schemas/DataOrigin'
 
     Signal:
       type: object
       required:
-        [id, type, source, severity, title, lat, lon, relatedLocode, relatedChokepoint, validFrom, validTo, dataOrigin]
+        [id, type, source, severity, title, lat, lon, relatedLocode, relatedChokepoint, validFrom, validTo, url, asOf,
+         dataOrigin]
       properties:
         id:
           type: integer
@@ -910,12 +917,20 @@ components:
         validTo:
           type: [string, 'null']
           format: date-time
+        url:
+          type: [string, 'null']
+          format: uri
+          description: Page about the event. Always http or https, but written by the provider
+        asOf:
+          type: [string, 'null']
+          format: date
+          description: Last day the data covers, for sources that publish with a delay
         dataOrigin:
           $ref: '#/components/schemas/DataOrigin'
 
     Chokepoint:
       type: object
-      required: [id, name, lat, lon, riskIdx, source, dataOrigin]
+      required: [id, name, lat, lon, riskIdx, asOf, source, dataOrigin]
       properties:
         id:
           type: string
@@ -930,6 +945,10 @@ components:
           minimum: 0
           maximum: 1
           description: Severity of the current signal for this chokepoint
+        asOf:
+          type: [string, 'null']
+          format: date
+          description: Last day of the ship counts behind the index
         source:
           type: string
           description: Where the name and position come from (reference data)

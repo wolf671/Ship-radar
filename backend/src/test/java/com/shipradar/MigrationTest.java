@@ -49,13 +49,18 @@ class MigrationTest {
             int applied = count(db, "databasechangelog");
 
             liquibase.rollback(1, demo, new LabelExpression());
+            // Fails when the key still contains the source
+            db.sql("INSERT INTO port_congestion_daily (port_locode, day, source, data_origin)"
+                    + " VALUES ('INNSA', current_date, 'a', 'SIMULATED') ON CONFLICT (port_locode, day) DO NOTHING").update();
+
+            liquibase.rollback(1, demo, new LabelExpression());
             assertThat(db.sql("SELECT to_regclass('v_vessel_latest') IS NULL").query(Boolean.class).single()).isTrue();
 
             liquibase.rollback(1, demo, new LabelExpression());
             assertThat(count(db, "app_config")).isZero();
             assertThat(count(db, "vessel")).isEqualTo(12);
 
-            liquibase.rollback(applied - 2, demo, new LabelExpression());
+            liquibase.rollback(applied - 3, demo, new LabelExpression());
             assertThat(tables(db)).isEmpty();
 
             liquibase.update(demo, new LabelExpression());

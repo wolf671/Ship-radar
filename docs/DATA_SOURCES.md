@@ -64,6 +64,70 @@ instead would have moved 317 of them about a year ahead.
 
 aisstream.io: the project brief says it shuts down on 2026-12-31.
 
+## Risk signals
+
+Backend polls these sources (`com.shipradar.signal`). Checked against the live services on 2026-12-25. None needs a key.
+
+| Source | Endpoint | How often | Licence and credit |
+|---|---|---|---|
+| `open-meteo` | `GET https://marine-api.open-meteo.com/v1/marine` and `https://api.open-meteo.com/v1/forecast` | hourly | CC BY 4.0: "Weather data by Open-Meteo.com" with a link. The free API is for **non-commercial use only** |
+| `gdacs` | `GET https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH` | every 30 minutes | Credit "GDACS" with a link. **Unverified:** its terms page has a disclaimer, but no clear licence |
+| `gdelt` | `GET https://api.gdeltproject.org/api/v2/doc/doc` | one of 6 queries every 5 minutes | Free use with the credit "The GDELT Project" and a link to https://www.gdeltproject.org |
+| `portwatch` | `GET https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/<layer>/FeatureServer/0/query` | every 12 hours | See [Attribution](#attribution) |
+| `ais` | none: we count vessels in our own data | every 10 minutes | That of the vessel data |
+
+Severity runs from 0 to 1:
+
+| Type | Severity |
+|---|---|
+| `WEATHER` | (highest waves of the next 24 hours - 2 m) / 4 |
+| `DISASTER` | Red 1.0, Orange 0.6, Green 0.2 |
+| `NEWS` | 0.3 if the title contains strike, attack, closure, congestion, storm or delay, else 0.1. Interim, until ml tags the news |
+| `CHOKEPOINT` | How far the ships per day of the last 7 days are below normal, divided by 0.5. Normal is the mean of the last 28 days, or of the same 28 days one year earlier. The higher result counts |
+| `CONGESTION` | Waiting vessels / the larger of 3 and the 90th percentile of the last 7 days |
+
+- **Every request** has a 10 second timeout (GDELT 30) and up to 2 retries after a timeout or a server error, 2 and 4
+  seconds later (GDELT 10 and 20). Refusals such as 429 are not retried.
+- **After a restart** a source is asked again only when its interval has passed since the last success.
+- **`DEMO_MODE=offline`:** nothing is requested. `data/fixtures/<source>.json` is read instead, with its times moved to the
+  present.
+- **With `auto` and no internet**, a source shows its error on the dashboard and its last signals stay until they expire.
+  Fixtures are not used.
+
+**Open-Meteo.** Limits: 600 calls per minute, 5,000 per hour, 10,000 per day. Each place counts as one call. We ask for at
+most 150 cells of 1 degree, so at most 7,200 calls a day. A cell with a demo port uses the position of the port, others the
+centre. `cell_selection=sea` is needed, or most coastal points have no waves.
+
+**GDACS.** 100 events per page, so we read all pages. Always send `alertlevel`: without it, green events are missing. An
+answer can contain an event twice. Times are UTC without saying so. Events that GDACS calls current stay valid for 24 hours
+after each run, however long ago they started (droughts last months).
+
+**GDELT.** It asks for at most one request every 5 seconds, but answered 429 to 4 of 5 requests sent 5 minutes apart. The TLS handshake
+alone took 12 to 14 seconds. Titles are untrusted text written by others: control characters are removed, only http and https
+links are kept, and the web app shows them as text. Some results have nothing to do with the query. A port or chokepoint is
+linked only when the title names it.
+
+**IMF PortWatch.** Layers: `Daily_Chokepoints_Data` (`date`, `portid`, `n_total`), `Daily_Ports_Data` (`date`, `portid`,
+`portcalls`), and `PortWatch_chokepoints_database` and `PortWatch_ports_database` to check the ids. The fields are read and
+logged first. Rows are fetched again only when `dataLastEditDate` changes. Data is updated weekly, ends some days ago, and
+the newest days are provisional, so the web app shows "As of".
+- Ids: Hormuz `chokepoint6`, Bab el-Mandeb `chokepoint4`, Malacca `chokepoint5`, Suez `chokepoint1`, INNSA `port776`, INMUN
+  `port777`, INMAA `port235`, LKCMB `port254`. None is missing. Search by id: a search by name (`LIKE`) timed out.
+- Why last year counts too: Hormuz fell from 53 to about 3 ships a day in March 2026. Compared with the last 28 days only,
+  its severity would be 0. The same comparison raises Oresund from 0.10 to 0.41 and Malacca from 0.06 to 0.20, which can
+  also be ordinary change between years.
+- `Daily_Trade_Data` no longer exists.
+
+**Congestion.** Vessels slower than 0.5 knots whose latest position is inside an anchorage rectangle. The origin is the least
+real among the vessels within 50 km, so ports in India are `SIMULATED` in the demo. Ports without any vessel nearby in the last
+24 hours have no signal. `port_congestion_daily` keeps the highest count of each day (`ais`) and the port calls of PortWatch
+(`portwatch`) in separate rows.
+
+### Files in data/fixtures
+
+`open-meteo.json`, `gdacs.json` and `portwatch.json` are real answers of 2026-12-25, shortened, and marked `REPLAY`. The headlines in
+`gdelt.json` are made up, start with "[Demo]" and are marked `SYNTHETIC`.
+
 ## Map
 
 | Data | Source | Terms |

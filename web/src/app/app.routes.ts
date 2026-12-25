@@ -23,6 +23,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/risk/risk-page').then((m) => m.RiskPage),
   },
   {
+    path: 'signals',
+    title: 'Signals | Ship Risk Radar',
+    loadComponent: () => import('./features/signals/signals-page').then((m) => m.SignalsPage),
+  },
+  {
     path: 'dashboard',
     title: 'Dashboard | Ship Risk Radar',
     loadComponent: () => import('./features/dashboard/dashboard-page').then((m) => m.DashboardPage),

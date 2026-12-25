@@ -50,8 +50,10 @@ services:
       DIGITRAFFIC_USER: ${DIGITRAFFIC_USER:-YourTeam/ShipRiskRadar 0.1}
       DATALASTIC_API_KEY: ${DATALASTIC_API_KEY:-}
       REPLAY_DIR: /data/replay
+      FIXTURE_DIR: /data/fixtures
     volumes:
       - ./data/replay:/data/replay
+      - ./data/fixtures:/data/fixtures:ro
     depends_on:
       db:
         condition: service_healthy

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { MatTableModule } from '@angular/material/table';
 import { SystemStatusStore } from '../../core/api/system-status-store';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time-pipe';
+import { sourceState } from '../../shared/signals';
 import { EmptyState } from '../../shared/ui/empty-state';
 import { StatusDot } from '../../shared/ui/status-dot';
 
@@ -28,7 +29,9 @@ import { StatusDot } from '../../shared/ui/status-dot';
         <table mat-table [dataSource]="sources()" aria-label="Data sources">
           <ng-container matColumnDef="source">
             <th mat-header-cell *matHeaderCellDef>Source</th>
-            <td mat-cell *matCellDef="let s">{{ s.source }}</td>
+            <td mat-cell *matCellDef="let s">
+              <app-status-dot [name]="s.source" [state]="state(s)" />
+            </td>
           </ng-container>
           <ng-container matColumnDef="success">
             <th mat-header-cell *matHeaderCellDef>Last success</th>
@@ -69,5 +72,6 @@ import { StatusDot } from '../../shared/ui/status-dot';
 export class DashboardPage {
   protected readonly store = inject(SystemStatusStore);
   protected readonly sources = computed(() => this.store.status()?.dataSources ?? []);
+  protected readonly state = sourceState;
   protected readonly columns = ['source', 'success', 'records', 'error'];
 }

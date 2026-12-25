@@ -1,4 +1,4 @@
-import { VesselUpdate, VesselSummary } from '../core/api/models';
+import { Signal, VesselUpdate, VesselSummary } from '../core/api/models';
 
 /** Stands in for the browser's EventSource. */
 export class FakeEventSource extends EventTarget {
@@ -62,6 +62,26 @@ export function summary(mmsi: number, changes: Partial<VesselSummary> = {}): Ves
     },
     risk: null,
     dataOrigin: 'SIMULATED',
+    ...changes,
+  };
+}
+
+export function riskSignal(id: number, changes: Partial<Signal> = {}): Signal {
+  return {
+    id,
+    type: 'NEWS',
+    source: 'gdelt',
+    severity: 0.3,
+    title: `Signal ${id}`,
+    lat: null,
+    lon: null,
+    relatedLocode: null,
+    relatedChokepoint: null,
+    validFrom: '2026-12-25T10:00:00Z',
+    validTo: null,
+    url: null,
+    asOf: null,
+    dataOrigin: 'LIVE_OTHER',
     ...changes,
   };
 }

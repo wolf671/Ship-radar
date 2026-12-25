@@ -31,6 +31,7 @@ export class App {
     { path: '/vessels', label: 'Vessels' },
     { path: '/ports', label: 'Ports' },
     { path: '/risk', label: 'Risk' },
+    { path: '/signals', label: 'Signals' },
     { path: '/dashboard', label: 'Dashboard' },
     { path: '/ask', label: 'Ask' },
   ];

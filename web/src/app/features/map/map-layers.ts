@@ -1,8 +1,10 @@
 import type { FeatureCollection, LineString, Point } from 'geojson';
 import type { ExpressionSpecification, LayerSpecification } from 'maplibre-gl';
-import { Chokepoint, Port, TrackFeature } from '../../core/api/models';
+import { Chokepoint, Port, Signal, TrackFeature } from '../../core/api/models';
 import { LiveVessel } from '../../core/api/vessel-store';
 import { RISK_COLORS, UNKNOWN_COLOR } from '../../shared/risk-colors';
+import { SIGNAL_TYPES } from '../../shared/signals';
+import { ORIGIN_LABELS } from '../../shared/ui/origin-badge';
 
 export function vesselFeatures(vessels: LiveVessel[]): FeatureCollection<Point> {
   return {
@@ -23,6 +25,20 @@ export function placeFeatures(places: (Port | Chokepoint)[]): FeatureCollection<
       geometry: { type: 'Point', coordinates: [lon, lat] },
       properties: { name },
     })),
+  };
+}
+
+/** Signals without a position, such as most news, are only on the Signals page. */
+export function signalFeatures(signals: Signal[]): FeatureCollection<Point> {
+  return {
+    type: 'FeatureCollection',
+    features: signals
+      .filter((s) => s.lat !== null && s.lon !== null)
+      .map(({ type, severity, title, lat, lon, dataOrigin }) => ({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [lon!, lat!] },
+        properties: { type, severity, text: `${title} (${ORIGIN_LABELS[dataOrigin]})` },
+      })),
   };
 }
 
@@ -52,6 +68,13 @@ export const VESSEL_COLOR: ExpressionSpecification = [
   UNKNOWN_COLOR,
 ];
 
+const SIGNAL_COLOR = [
+  'match',
+  ['get', 'type'],
+  ...SIGNAL_TYPES.flatMap(({ type, color }) => [type, color]),
+  UNKNOWN_COLOR,
+] as unknown as ExpressionSpecification;
+
 /** 4 pixels for the smallest vessel, 10 for one of 400 metres. An unknown length counts as 100 metres. */
 const RADIUS: ExpressionSpecification = [
   'interpolate',
@@ -63,7 +86,7 @@ const RADIUS: ExpressionSpecification = [
   10,
 ];
 
-export const SOURCES = ['track', 'chokepoints', 'ports', 'vessels'] as const;
+export const SOURCES = ['track', 'signals', 'chokepoints', 'ports', 'vessels'] as const;
 export type SourceId = (typeof SOURCES)[number];
 
 export function overlayLayers(selected: number | undefined): LayerSpecification[] {
@@ -91,6 +114,19 @@ export function overlayLayers(selected: number | undefined): LayerSpecification[
         'circle-color': '#6a1b9a',
         'circle-opacity': 0.15,
         'circle-stroke-color': '#6a1b9a',
+        'circle-stroke-width': 1.5,
+      },
+    },
+    {
+      id: 'signals',
+      type: 'circle',
+      source: 'signals',
+      layout: { 'circle-sort-key': ['get', 'severity'] },
+      paint: {
+        'circle-color': SIGNAL_COLOR,
+        'circle-opacity': 0.3,
+        'circle-radius': ['+', 5, ['*', 15, ['get', 'severity']]],
+        'circle-stroke-color': SIGNAL_COLOR,
         'circle-stroke-width': 1.5,
       },
     },

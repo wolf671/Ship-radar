@@ -1,6 +1,15 @@
-import { httpResource } from '@angular/common/http';
+import { HttpContext, httpResource } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { Chokepoint, Page, Port, TrackFeature, VesselDetail, VesselSummary } from './models';
+import { SILENT } from '../interceptors/error-interceptor';
+import {
+  Chokepoint,
+  Page,
+  Port,
+  Signal,
+  TrackFeature,
+  VesselDetail,
+  VesselSummary,
+} from './models';
 
 const BASE = '/api/v1';
 
@@ -37,5 +46,15 @@ export class ApiClient {
 
   chokepoints() {
     return httpResource<Chokepoint[]>(() => `${BASE}/chokepoints`);
+  }
+
+  /** What is valid now, most severe first. */
+  activeSignals() {
+    return httpResource<Page<Signal>>(() => ({
+      url: `${BASE}/signals`,
+      params: { active: true, limit: 1000 },
+      // Repeats in the background, so a failure must not open a message every time
+      context: new HttpContext().set(SILENT, true),
+    }));
   }
 }

@@ -9,7 +9,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
 
-/** Congestion of one port on one day. */
+/** Congestion of one port on one day, from one source. */
 @Entity
 @Table(name = "port_congestion_daily")
 class PortCongestionDailyEntity {
@@ -23,12 +23,10 @@ class PortCongestionDailyEntity {
 
     Integer portwatchCalls;
 
-    String source;
-
     @Enumerated(EnumType.STRING)
     DataOrigin dataOrigin;
 
     @Embeddable
-    record Key(String portLocode, LocalDate day) {
+    record Key(String portLocode, LocalDate day, String source) {
     }
 }

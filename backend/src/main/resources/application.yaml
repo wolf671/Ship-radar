@@ -38,6 +38,22 @@ shipradar:
   ml:
     base-url: ${ML_BASE_URL:http://localhost:8000}
     health-timeout: 2s
+  signals:
+    enabled: true
+    fixture-dir: ${FIXTURE_DIR:../data/fixtures}
+    timeout: 10s
+    retry-delay: 2s
+    weather:
+      marine-url: https://marine-api.open-meteo.com/v1/marine
+      wind-url: https://api.open-meteo.com/v1/forecast
+    gdacs:
+      url: https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH
+    gdelt:
+      url: https://api.gdeltproject.org/api/v2/doc/doc
+      timeout: 30s
+      retry-delay: 10s
+    portwatch:
+      url: https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services
   ingest:
     providers: ${AIS_PROVIDER:simulator}
     queue-capacity: 20000

@@ -99,8 +99,30 @@ export interface Chokepoint {
   lat: number;
   lon: number;
   riskIdx: number | null;
+  /** Last day of the ship counts behind the index. */
+  asOf: string | null;
   source: string;
   dataOrigin: DataOrigin | null;
+}
+
+export type SignalType = 'WEATHER' | 'DISASTER' | 'NEWS' | 'CHOKEPOINT' | 'CONGESTION';
+
+export interface Signal {
+  id: number;
+  type: SignalType;
+  source: string;
+  severity: number;
+  /** Written by the provider: show it as text only. */
+  title: string;
+  lat: number | null;
+  lon: number | null;
+  relatedLocode: string | null;
+  relatedChokepoint: string | null;
+  validFrom: string | null;
+  validTo: string | null;
+  url: string | null;
+  asOf: string | null;
+  dataOrigin: DataOrigin;
 }
 
 export interface DataSourceStatus {

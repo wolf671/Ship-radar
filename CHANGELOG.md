@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Phase 6: risk signals from Open-Meteo, GDACS, GDELT and IMF PortWatch, and port congestion from our own vessel data. Page
+  "Signals", signal layers on the map, "as of" dates for chokepoints, and the state of each source on the dashboard.
+- `DEMO_MODE=offline` now also covers the signals: recorded and made-up data from `data/fixtures`, no outside request.
+- Backend contract: `active` filter, `url` and `asOf` for signals, `asOf` for chokepoints.
 - Phase 5: web app with a live map (vessels, ports, chokepoints, filters, vessel details with a 6 hour track), pages for
   vessels, ports, risk and service status, origin badges, a demo banner and the credits for map and data.
 - A bundled map for use without internet access. It is also used when the online map does not load within 5 seconds.
@@ -29,6 +33,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `LIVE_OTHER` data origin for live data from providers other than Digitraffic.
 
 ### Changed
+- `port_congestion_daily` has one row per port, day and source, and `/ports/{locode}/congestion` returns them all.
 - `DEMO_MODE` accepts only `auto` (new default) or `offline`. An existing `.env` with `offline` keeps the bundled map.
 - The simulator moves its vessels every 4 seconds instead of 10.
 - Backend contract: `/vessels/{mmsi}/scores` replaces `/risk/history`, `/stream/vessels` replaces `/stream`, `/vessels` is

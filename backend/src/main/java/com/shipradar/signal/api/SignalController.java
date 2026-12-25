@@ -24,8 +24,9 @@ class SignalController {
     @GetMapping
     PageResponse<Signal> list(@RequestParam(required = false) SignalType type,
             @RequestParam(required = false) Instant since,
+            @RequestParam(defaultValue = "false") boolean active,
             @RequestParam(defaultValue = "200") @Min(1) @Max(1000) int limit,
             @RequestParam(defaultValue = "0") @Min(0) int offset) {
-        return signals.list(type, since, limit, offset);
+        return signals.list(type, since, active, limit, offset);
     }
 }

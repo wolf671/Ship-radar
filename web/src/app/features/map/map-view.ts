@@ -12,8 +12,14 @@ import {
   viewChild,
 } from '@angular/core';
 import type { FeatureCollection } from 'geojson';
-import { GeoJSONSource, Map as MapLibre, NavigationControl, setWorkerUrl } from 'maplibre-gl';
-import { Chokepoint, Port, TrackFeature } from '../../core/api/models';
+import {
+  GeoJSONSource,
+  Map as MapLibre,
+  NavigationControl,
+  Popup,
+  setWorkerUrl,
+} from 'maplibre-gl';
+import { Chokepoint, Port, Signal, TrackFeature } from '../../core/api/models';
 import { LiveVessel } from '../../core/api/vessel-store';
 import { ConfigService } from '../../core/config/app-config';
 import { EmptyState } from '../../shared/ui/empty-state';
@@ -21,6 +27,7 @@ import { bundledStyle, loadOnlineStyle } from './basemap';
 import {
   overlayLayers,
   placeFeatures,
+  signalFeatures,
   SourceId,
   SOURCES,
   trackFeatures,
@@ -53,6 +60,11 @@ const MIN_REDRAW_MS = 1000;
       display: block;
       height: 100%;
     }
+    /* The popup is white in dark mode too, and MapLibre creates it outside this component */
+    :host ::ng-deep .maplibregl-popup-content {
+      color: #222;
+      font: var(--mat-sys-body-small);
+    }
     .unsupported {
       inset: 0;
       position: absolute;
@@ -64,6 +76,7 @@ export class MapView {
   readonly vessels = input.required<LiveVessel[]>();
   readonly ports = input<Port[]>([]);
   readonly chokepoints = input<Chokepoint[]>([]);
+  readonly signals = input<Signal[]>([]);
   readonly track = input<TrackFeature>();
   readonly selected = input<LiveVessel>();
   readonly viewport = input<Viewport>();
@@ -96,6 +109,7 @@ export class MapView {
     });
     effect(() => this.setData('ports', placeFeatures(this.ports())));
     effect(() => this.setData('chokepoints', placeFeatures(this.chokepoints())));
+    effect(() => this.setData('signals', signalFeatures(this.signals())));
     effect(() => this.setData('track', trackFeatures(this.track(), this.selected())));
     effect(() => {
       const mmsi = this.selected()?.mmsi ?? -1;
@@ -139,8 +153,16 @@ export class MapView {
       const mmsi: unknown = event.features?.[0]?.properties['mmsi'];
       if (typeof mmsi === 'number') this.vesselClick.emit(mmsi);
     });
-    map.on('mouseenter', 'vessels', () => (map.getCanvas().style.cursor = 'pointer'));
-    map.on('mouseleave', 'vessels', () => (map.getCanvas().style.cursor = ''));
+    map.on('click', 'signals', (event) => {
+      if (map.queryRenderedFeatures(event.point, { layers: ['vessels'] }).length > 0) return;
+      // The most severe is on top. setText, never setHTML: other people wrote the titles
+      const text: unknown = event.features?.[0]?.properties['text'];
+      if (typeof text === 'string') new Popup().setLngLat(event.lngLat).setText(text).addTo(map);
+    });
+    for (const layer of ['vessels', 'signals']) {
+      map.on('mouseenter', layer, () => (map.getCanvas().style.cursor = 'pointer'));
+      map.on('mouseleave', layer, () => (map.getCanvas().style.cursor = ''));
+    }
     this.map.set(map);
   }
 
@@ -156,6 +178,7 @@ export class MapView {
       vessels: vesselFeatures(this.vessels()),
       ports: placeFeatures(this.ports()),
       chokepoints: placeFeatures(this.chokepoints()),
+      signals: signalFeatures(this.signals()),
       track: trackFeatures(this.track(), this.selected()),
     };
     for (const id of SOURCES) map.addSource(id, { type: 'geojson', data: data[id] });

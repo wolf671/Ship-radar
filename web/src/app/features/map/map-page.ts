@@ -10,10 +10,14 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { ApiClient } from '../../core/api/api-client';
+import { SignalType } from '../../core/api/models';
+import { SignalStore } from '../../core/api/signal-store';
 import { SystemStatusStore } from '../../core/api/system-status-store';
 import { VesselStore } from '../../core/api/vessel-store';
+import { creditedSources } from '../../shared/signals';
 import { Loading } from '../../shared/ui/loading';
 import { FilterBar } from './filter-bar';
+import { LayerToggles } from './layer-toggles';
 import { MapCredits } from './map-credits';
 import { MapView } from './map-view';
 import { busiestRegion, Viewport } from './regions';
@@ -22,7 +26,7 @@ import { VesselPanel } from './vessel-panel';
 
 @Component({
   selector: 'app-map-page',
-  imports: [FilterBar, Loading, MapCredits, MapView, VesselPanel],
+  imports: [FilterBar, LayerToggles, Loading, MapCredits, MapView, VesselPanel],
   templateUrl: './map-page.html',
   styleUrl: './map-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -31,11 +35,13 @@ export class MapPage {
   private readonly router = inject(Router);
   private readonly api = inject(ApiClient);
   protected readonly store = inject(VesselStore);
+  private readonly signalStore = inject(SignalStore);
   private readonly status = inject(SystemStatusStore).status;
 
   /** The selected vessel, from the address: /?mmsi=230000001 */
   readonly mmsi = input(undefined, {
-    transform: (value: string | undefined) => (value && /^\d{1,9}$/.test(value) ? +value : undefined),
+    transform: (value: string | undefined) =>
+      value && /^\d{1,9}$/.test(value) ? +value : undefined,
   });
 
   protected readonly detail = this.api.vessel(this.mmsi);
@@ -63,9 +69,26 @@ export class MapPage {
     () => [...new Set(this.store.vessels().map((v) => v.dataOrigin))].sort(),
     { equal: (a, b) => a.join() === b.join() },
   );
-  protected readonly live = computed(() => this.store.vessels().find((v) => v.mmsi === this.mmsi()));
+  protected readonly live = computed(() =>
+    this.store.vessels().find((v) => v.mmsi === this.mmsi()),
+  );
   protected readonly showsDigitraffic = computed(() =>
     this.origins().some((origin) => origin === 'LIVE_DIGITRAFFIC' || origin === 'REPLAY'),
+  );
+
+  /** News mostly repeats the places of the other signals, so it starts switched off. */
+  protected readonly layers = signal<SignalType[]>([
+    'CHOKEPOINT',
+    'CONGESTION',
+    'WEATHER',
+    'DISASTER',
+  ]);
+  protected readonly signals = computed(() =>
+    this.signalStore.signals().filter((s) => this.layers().includes(s.type)),
+  );
+  /** PortWatch already has a credit for the ports. */
+  protected readonly signalSources = computed(() =>
+    creditedSources(this.signals()).filter((source) => source !== 'portwatch'),
   );
 
   /** Waits for the first status answer. Without backend the online map is still worth a try. */

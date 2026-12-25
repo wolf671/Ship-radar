@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { SignalCredits } from '../../shared/ui/signal-credits';
 
 /** The credits that the licences of the map and the data ask for. See docs/DATA_SOURCES.md. */
 @Component({
   selector: 'app-map-credits',
+  imports: [SignalCredits],
   template: `
     @if (online()) {
       <span
@@ -15,8 +17,8 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
     }
     @if (ais()) {
       <span
-        >AIS. Source: <a href="https://www.digitraffic.fi/en/">Fintraffic / digitraffic.fi</a>, license
-        <a href="https://creativecommons.org/licenses/by/4.0/">CC 4.0 BY</a></span
+        >AIS. Source: <a href="https://www.digitraffic.fi/en/">Fintraffic / digitraffic.fi</a>,
+        license <a href="https://creativecommons.org/licenses/by/4.0/">CC 4.0 BY</a></span
       >
     }
     @if (ports()) {
@@ -25,6 +27,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
         <a href="https://portwatch.imf.org">International Monetary Fund, PortWatch</a></span
       >
     }
+    <app-signal-credits [sources]="signalSources()" />
   `,
   styles: `
     :host {
@@ -47,4 +50,5 @@ export class MapCredits {
   /** Live or replayed Digitraffic data is shown. */
   readonly ais = input.required<boolean>();
   readonly ports = input.required<boolean>();
+  readonly signalSources = input.required<string[]>();
 }

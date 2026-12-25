@@ -2,6 +2,22 @@
 
 ## Done
 
+**Phase 6: risk signals (2026-12-25).** Weather, disasters, news, chokepoints and port congestion are collected and shown. See
+[DATA_SOURCES.md](DATA_SOURCES.md#risk-signals) and "Risk signals" in [ARCHITECTURE.md](ARCHITECTURE.md).
+- Signals page, signal layers on the map, "as of" dates, and the state of every source on the dashboard.
+- Tests: parsers on the fixtures, and timeout, retry, refusal and offline tests with WireMock for the four outside sources.
+- Checked offline in a container network without internet: all 5 types present, no error. Checked online: weather, disasters and chokepoints
+  arrive live. GDELT refused 4 of 5 requests in 25 minutes, and the fifth had no articles. A real GDELT answer saved earlier
+  that day was read and stored correctly.
+
+Differences from the phase brief:
+- `CHOKEPOINT` also compares with the same weeks of last year. With the brief's formula, Hormuz would score 0.
+- GDELT has a 30 second timeout, and sends one query every 5 minutes instead of six in a row. Refusals are not retried.
+- Open-Meteo is asked for at most 150 cells. Cells with a port use the port's position, or they often have no waves.
+- GDACS is read page by page. Without that, only 100 of about 400 events arrive.
+- `port_congestion_daily` has one row per source, so simulated counts and real port calls never share an origin.
+- The package is `com.shipradar.signal`, which existed already, not `signals`.
+
 **Phase 5: Angular shell and live map (2026-12-25).** http://localhost:4200 opens a live map. See "Web app" in
 [ARCHITECTURE.md](ARCHITECTURE.md).
 - Map with vessels, ports, chokepoints, filters and a vessel panel. Pages for vessels, ports, risk and service status.
@@ -94,6 +110,7 @@ Differences from the phase brief:
 | Vitest | 5.x | 5.1.2 | Angular accepts 4.0.8+ or 5 |
 | MapLibre GL JS | 6.x, `web/package-lock.json` | 6.23.1 | BSD-3-Clause. ES modules only, needs WebGL 2 |
 | Node | 24.15 or later in the 24 line | 24.24.0 | Angular CLI needs `^22.22.3`, `^24.15.0` or `>=26` |
+| WireMock (tests) | 3.13.3 standalone | 3.13.3, 4.0.0 is still a beta | |
 | Eclipse Paho MQTT v3 | 1.2.5 | 1.2.5 (2020) | No newer release. Works on Java 25. HiveMQ client 1.4.2 is the alternative |
 | searoute | `ml/uv.lock` | 1.7.1 | Only for the route script, not in the ml image |
 | PostgreSQL | 18 | 18.7 | The pinned image ships 18.6. PostgreSQL 19 is out |
@@ -113,6 +130,8 @@ Docker Hub registry, docs.spring.io. Python versions came from endoflife.date.
   `start.command` were run in Git Bash on Windows only.
 - [ ] The manual (no Docker) steps in the README.
 - [ ] Waiting out the full 300 second health timeout. The faster path, a container that exits, was tested.
+- [ ] A live GDELT headline in the running app: none had arrived by the end of phase 6.
+- [ ] Signal polling for longer than an hour.
 - [ ] Alerts and scores with real scoring. So far only with rows inserted by tests.
 - [ ] `RECORD_REPLAY=true` on Linux: the container user may not be allowed to write to `data/replay`.
 - [ ] Digitraffic for longer than a few minutes, including the size of the database after 48 hours.
@@ -123,7 +142,7 @@ Docker Hub registry, docs.spring.io. Python versions came from endoflife.date.
 **Open decisions:**
 - [ ] The LOW / MEDIUM / HIGH thresholds. The rule weights are seeded as `risk.weights`.
 - [ ] Whether IMF PortWatch has terms of its own. Check before any commercial use.
-- [ ] Weather, news and disaster providers, each with its terms of use checked.
+- [ ] GDACS has no clear licence, and the free Open-Meteo API is for non-commercial use only. Settle both before any commercial use.
 - [ ] LLM use for news tagging and questions. `.env.example` has settings for Claude, turned off (`LLM_PROVIDER=none`).
 - [ ] Project licence.
 
@@ -134,7 +153,10 @@ Docker Hub registry, docs.spring.io. Python versions came from endoflife.date.
 - The web app loads at most 2,000 vessels.
 - On a phone, the filters and the vessel panel cover most of the map.
 - Digitraffic also sends rescue aircraft (MMSI 111...), which appear as vessels with speeds near 100 knots.
-- Risk is null, and `/risk/top`, `/signals` and `/congestion` are empty, until the phases that write them.
+- Risk is null and `/risk/top` is empty until scoring exists.
+- GDELT refuses most requests (429), so live news can be missing for hours. The dashboard then shows `gdelt: down`.
+- News severity is a rough keyword rule, and some articles are not about shipping.
+- With `DEMO_MODE=auto`, signals are live while the default vessels are simulated. Congestion at the Indian ports is simulated.
 - A database that is frozen, not just stopped, can hang a request: JDBC has no read timeout. Stopped is handled within 5
   seconds.
 - Without vessel traffic, a stream slot stays taken for up to 30 seconds after the browser closes.

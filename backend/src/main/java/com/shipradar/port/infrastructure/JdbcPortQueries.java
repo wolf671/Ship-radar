@@ -20,7 +20,7 @@ class JdbcPortQueries implements PortQueries {
     /** The index is the severity of the newest signal that is valid now. */
     private static final String CURRENT_SIGNAL = """
             LEFT JOIN LATERAL (
-                SELECT severity, data_origin FROM signal_event s
+                SELECT severity, data_origin, (payload ->> 'asOf')::date AS as_of FROM signal_event s
                 WHERE %s AND coalesce(s.valid_from, s.created_at) <= now() AND (s.valid_to IS NULL OR s.valid_to > now())
                 ORDER BY coalesce(s.valid_from, s.created_at) DESC, s.id DESC LIMIT 1
             ) i ON true
@@ -55,7 +55,7 @@ class JdbcPortQueries implements PortQueries {
         return jdbc.sql("""
                 SELECT * FROM v_vessel_latest l
                 WHERE sog < 0.5 AND EXISTS (SELECT FROM anchorage a
-                                            WHERE a.port_locode = :locode AND ST_Intersects(a.geom, l.geom))
+                                            WHERE a.port_locode = :locode AND ST_Covers(a.geom, l.geom))
                 ORDER BY name, mmsi
                 """).param("locode", locode)
                 .query((rs, row) -> new WaitingVessel(rs.getInt("mmsi"), rs.getString("name"),
@@ -71,7 +71,7 @@ class JdbcPortQueries implements PortQueries {
     public List<CongestionDay> congestion(String locode, int days) {
         return jdbc.sql("""
                 SELECT * FROM port_congestion_daily
-                WHERE port_locode = :locode AND day > current_date - :days ORDER BY day
+                WHERE port_locode = :locode AND day > current_date - :days ORDER BY day, source
                 """).param("locode", locode).param("days", days)
                 .query((rs, row) -> new CongestionDay(rs.getObject("day", LocalDate.class),
                         rs.getObject("vessels_waiting", Integer.class), rs.getObject("median_wait_hours", Double.class),
@@ -82,12 +82,12 @@ class JdbcPortQueries implements PortQueries {
 
     @Override
     public List<Chokepoint> chokepoints() {
-        return jdbc.sql("SELECT c.*, i.severity, i.data_origin FROM chokepoint c "
+        return jdbc.sql("SELECT c.*, i.severity, i.data_origin, i.as_of FROM chokepoint c "
                         + CURRENT_SIGNAL.formatted("s.type = 'CHOKEPOINT' AND s.related_chokepoint = c.id")
                         + " ORDER BY c.name")
                 .query((rs, row) -> new Chokepoint(rs.getString("id"), rs.getString("name"), rs.getDouble("lat"),
-                        rs.getDouble("lon"), rs.getObject("severity", Double.class), rs.getString("source"),
-                        Rows.origin(rs, "data_origin")))
+                        rs.getDouble("lon"), rs.getObject("severity", Double.class),
+                        rs.getObject("as_of", LocalDate.class), rs.getString("source"), Rows.origin(rs, "data_origin")))
                 .list();
     }
 }

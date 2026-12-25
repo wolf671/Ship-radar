@@ -151,7 +151,7 @@ class ControllersTest {
 
         verify(ports).congestion("INNSA", 7);
         verify(vessels).topRisk(20, "INNSA");
-        verify(signals).list(SignalType.WEATHER, TS, 200, 0);
+        verify(signals).list(SignalType.WEATHER, TS, false, 200, 0);
         verify(ports).chokepoints();
     }
 
@@ -163,7 +163,7 @@ class ControllersTest {
         "/vessels?limit=x", "/vessels?offset=-1", "/vessels/0", "/vessels/1000000000", "/vessels/abc",
         "/vessels/1/track?hours=0", "/vessels/1/track?hours=49", "/vessels/1/scores?hours=169",
         "/ports/innsa", "/ports/INNSA/congestion?days=91", "/risk/top?limit=101", "/risk/top?locode=' OR 1=1",
-        "/signals?type=X", "/signals?since=yesterday", "/signals?limit=1001"})
+        "/signals?type=X", "/signals?since=yesterday", "/signals?active=maybe", "/signals?limit=1001"})
     void invalidInputIsAProblemDetail(String path) throws Exception {
         mvc.perform(get("/api/v1" + path))
                 .andExpect(status().isBadRequest())

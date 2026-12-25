@@ -34,6 +34,8 @@ The first start creates `.env` from `.env.example`. Edit `.env` to change ports 
 
 - **Vessel data:** `AIS_PROVIDER` is `simulator` (offline), `replay` or `digitraffic` (live, Finland). Set your team name in
   `DIGITRAFFIC_USER` first. See [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md).
+- **Without internet:** `DEMO_MODE=offline` uses the bundled map and recorded risk signals, and contacts nobody. Keep
+  `AIS_PROVIDER=simulator` with it.
 - **Port already in use:** start names the program that uses it. Stop that program, or change the port in `.env`.
 - **Changed `POSTGRES_PASSWORD`:** the database keeps its first password, so run reset. This deletes the data.
 

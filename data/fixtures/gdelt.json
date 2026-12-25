@@ -1,0 +1,16 @@
+{
+ "recordedAt": "2026-12-25T11:54:38Z",
+ "source": "Made up for the demo, in the format of the GDELT DOC 2.0 API. No real news",
+ "articles": [
+  {"url":"","url_mobile":"","title":"[Demo] Dockworkers announce two-day strike at Colombo port","seendate":"20261225T105443Z","socialimage":"","domain":"example.com","language":"English","sourcecountry":""},
+  {"url":"","url_mobile":"","title":"[Demo] Container lines report port congestion in the Arabian Sea","seendate":"20261225T085443Z","socialimage":"","domain":"example.com","language":"English","sourcecountry":""},
+  {"url":"","url_mobile":"","title":"[Demo] Tanker reports attack near Bab el-Mandeb","seendate":"20261225T065443Z","socialimage":"","domain":"example.com","language":"English","sourcecountry":""},
+  {"url":"","url_mobile":"","title":"[Demo] Shipping lines weigh longer routes around the Red Sea","seendate":"20261225T045443Z","socialimage":"","domain":"example.com","language":"English","sourcecountry":""},
+  {"url":"","url_mobile":"","title":"[Demo] Strait of Hormuz closure keeps tankers waiting","seendate":"20261225T025443Z","socialimage":"","domain":"example.com","language":"English","sourcecountry":""},
+  {"url":"","url_mobile":"","title":"[Demo] New pilot boats enter service in the Malacca Strait","seendate":"20261225T005443Z","socialimage":"","domain":"example.com","language":"English","sourcecountry":""},
+  {"url":"","url_mobile":"","title":"[Demo] Nhava Sheva opens an extended container yard","seendate":"20261224T225443Z","socialimage":"","domain":"example.com","language":"English","sourcecountry":""},
+  {"url":"","url_mobile":"","title":"[Demo] Storm warning issued for ships near Chennai port","seendate":"20261224T205443Z","socialimage":"","domain":"example.com","language":"English","sourcecountry":""},
+  {"url":"","url_mobile":"","title":"[Demo] Mundra port reports record grain exports","seendate":"20261224T185443Z","socialimage":"","domain":"example.com","language":"English","sourcecountry":""},
+  {"url":"","url_mobile":"","title":"[Demo] Ice delays ships at a Baltic port","seendate":"20261224T165443Z","socialimage":"","domain":"example.com","language":"English","sourcecountry":""}
+ ]
+}
