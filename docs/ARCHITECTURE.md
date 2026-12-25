@@ -1,0 +1,135 @@
+# Architecture
+
+Status: design only. Nothing described here is implemented yet; see [PROGRESS.md](PROGRESS.md).
+
+## Services
+
+| Service | Tech | Responsibility | Does not |
+|---|---|---|---|
+| web | Angular 22 | Map, vessel detail, alerts, questions, origin badges | Call ml or providers |
+| backend | Spring Boot 4.2 | Ingest, normalise, persist, build features, orchestrate scoring, REST and SSE | Train models |
+| ml | FastAPI | Score, detect anomalies, predict ETA, explain, tag news, draft SQL | Touch the database or keep state |
+| db | PostgreSQL 18 + PostGIS 3.6 | Positions, vessels, ports, signals, scores, alerts | Accept writes from anything but backend |
+
+## Data flow
+
+```mermaid
+flowchart LR
+  subgraph Providers
+    DT["Digitraffic AIS (live)"]
+    CTX["Weather, news and disaster feeds"]
+    RP["data/replay files"]
+  end
+
+  subgraph Backend["backend :8080"]
+    ING["Ingest adapters"]
+    FE["Feature builder"]
+    SC["Scoring orchestrator"]
+    RULE["Local rule scorer"]
+    SSE["SSE stream"]
+    REST["REST /api/v1"]
+  end
+
+  ML["ml :8000 (stateless)"]
+  DB[("PostgreSQL + PostGIS :5433")]
+  TR["Training scripts"]
+  WEB["web :4200"]
+
+  DT --> ING
+  CTX --> ING
+  RP --> ING
+  ING -->|"write with data_origin"| DB
+  DB --> FE
+  FE --> SC
+  SC -->|"POST /v1/score/batch"| ML
+  SC -.->|"ml down"| RULE
+  SC -->|"write scores and alerts"| DB
+  SC --> SSE
+  DB --> REST
+  SSE -->|"text/event-stream"| WEB
+  REST -->|"JSON"| WEB
+  DB -->|"role ml_reader, SELECT only"| TR
+  TR -->|"model artifact"| ML
+```
+
+1. **Ingest.** Provider adapters in backend fetch or replay data, validate it, normalise units and stamp `data_origin`.
+2. **Persist.** Backend writes the rows. The schema comes from Liquibase only.
+3. **Features.** Backend builds a `VesselFeatures` record per vessel from recent positions and signals.
+4. **Score.** Backend sends a batch to ml, or uses its own rule scorer if ml is unavailable.
+5. **Publish.** Backend stores the score, then emits an SSE event after the transaction commits.
+6. **Display.** web loads a snapshot over REST, then applies SSE updates.
+
+### Normalising Digitraffic AIS
+
+Seen in live responses on 2026-12-25 from `meri.digitraffic.fi/api/ais/v1/locations` and `/vessels`:
+
+| Raw field | Handling |
+|---|---|
+| `draught: 50` | Tenths of a metre, so 5.0 m |
+| `eta: 836446` | Packed AIS bits (month, day, hour, minute). No year, so infer the nearest plausible one |
+| `destination: "EGDAM"`, `"SE HAH"` | Free text typed by the crew. Best-effort match to a UN/LOCODE, otherwise null |
+| `referencePointA` + `referencePointB` | Vessel length in metres |
+| `timestampExternal` (locations) | Epoch milliseconds. The field called `timestamp` is only the second of the minute |
+
+AIS "not available" values (sog 102.3, cog 360, lat 91, lon 181) become null, or the row is rejected when it has no position.
+
+Start with REST polling through `RestClient`, which needs no extra dependency. Digitraffic also offers MQTT
+(`wss://meri.digitraffic.fi:443/mqtt`, topics `vessels-v2/<mmsi>/location` and `/metadata`). Move to it if polling is too slow.
+
+## Why ingest lives in Spring
+
+One writer keeps ownership of the database simple and puts validation, origin stamping and scoring in one transaction
+boundary. ml stays stateless and can restart or fail without losing data. See [ADR 0004](adr/0004-ingest-in-spring.md).
+
+## Why SSE
+
+Updates only flow from server to browser. SSE is plain HTTP, and `EventSource` reconnects by itself.
+See [ADR 0003](adr/0003-sse.md).
+
+## When ml is down
+
+ml is an enhancement, never a requirement: the map, the stream and the scores keep working without it.
+
+| `scorer` | Set by | Meaning |
+|---|---|---|
+| `ML` | ml | A trained model produced the score |
+| `RULE` | ml | ml is healthy but has no trained model loaded, so it used its rules |
+| `RULE_FALLBACK` | backend | ml timed out, failed or returned an invalid body, so backend used its local rules |
+
+- Calls to ml have short timeouts. After repeated failures, backend stops calling for a cooling-off period, then tries again.
+- A fallback score has `delay_hours`, `eta_hours` or anomaly fields only where the rules can supply them, otherwise null or false.
+- The UI shows which scorer was used, and `GET /api/v1/system/status` reports ml as down.
+- Explanations, news tagging and questions have no fallback. They return 503 as a `ProblemDetail`.
+- The rules exist twice (Python and Java). A shared fixture in `data/fixtures` must give the same scores in both test suites.
+
+## data_origin rules
+
+| Value | Meaning | Badge |
+|---|---|---|
+| `LIVE_DIGITRAFFIC` | Received live from Digitraffic | none |
+| `PAID_TRIAL` | Real data from a commercial provider's trial | yes |
+| `REPLAY` | Real data recorded earlier and played back | yes |
+| `SIMULATED` | Produced by a scenario simulator | yes |
+| `SYNTHETIC` | Generated, for example for training or empty states | yes |
+
+1. The column is NOT NULL, has a CHECK constraint and has no default. A writer that forgets it fails.
+2. The ingest adapter sets the origin. It never changes afterwards.
+3. A derived record takes the least-real origin among its inputs, in the order of the table above, `SYNTHETIC` being the
+   least real. One simulated input is enough to make a score `SIMULATED`.
+4. ml requests carry no origin, because it must not affect a score. Backend matches results by `mmsi` and re-attaches it.
+5. A model trained on synthetic data says so in `GET /v1/model/info` (`training_data_origins`).
+
+**Open question:** there is no value for live data from providers other than Digitraffic, such as weather or news.
+This must be settled before those adapters are built. It is tracked in [PROGRESS.md](PROGRESS.md).
+
+## Questions in plain language (`/ask`)
+
+ml turns the question into SQL and never runs it. Backend treats that SQL as untrusted: it must be a single SELECT over
+allow-listed views, and it runs under a SELECT-only role in a read-only transaction with a statement timeout and a row
+limit. The response includes the SQL so the user can check it.
+
+## Security notes
+
+- No authentication is planned yet. Services should bind to localhost until that changes.
+- CORS allows only the web origin.
+- AIS and news text is untrusted. Angular's default escaping stays on, and none of it is treated as instructions to an LLM.

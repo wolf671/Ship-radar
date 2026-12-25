@@ -1,0 +1,576 @@
+openapi: 3.1.0
+info:
+  title: Ship Risk Radar ML API
+  version: 0.1.0
+  description: |
+    Stateless scoring service. Called only by backend. It has no database access and keeps nothing between requests.
+
+    Field names are snake_case. Requests carry no `data_origin`: it must not influence a score, so backend keeps it and
+    re-attaches it to results by `mmsi`.
+servers:
+  - url: http://localhost:8000
+    description: Local development
+# No authentication yet: the service binds to localhost and only backend calls it.
+security: []
+tags:
+  - name: system
+    description: Health and model metadata
+  - name: scoring
+    description: Risk, anomaly, ETA and explanations
+  - name: language
+    description: News tagging and question to SQL
+
+paths:
+  /health:
+    get:
+      tags: [system]
+      operationId: getHealth
+      summary: Liveness and model state
+      description: Returns 200 while the process can serve requests, even when no trained model is loaded.
+      responses:
+        '200':
+          description: Service is up
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+
+  /v1/model/info:
+    get:
+      tags: [system]
+      operationId: getModelInfo
+      summary: Active scorer and model metadata
+      responses:
+        '200':
+          description: Active scorer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelInfo'
+
+  /v1/score/batch:
+    post:
+      tags: [scoring]
+      operationId: scoreBatch
+      summary: Score a batch of vessels
+      description: Returns one result per input item, in the same order.
+      requestBody:
+        $ref: '#/components/requestBodies/VesselBatch'
+      responses:
+        '200':
+          description: Scores
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results]
+                properties:
+                  results:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ScoreResult'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /v1/anomaly/batch:
+    post:
+      tags: [scoring]
+      operationId: detectAnomalies
+      summary: Detect anomalous vessel behaviour
+      description: Returns one result per input item, in the same order.
+      requestBody:
+        $ref: '#/components/requestBodies/VesselBatch'
+      responses:
+        '200':
+          description: Anomaly results
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results]
+                properties:
+                  results:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AnomalyResult'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /v1/eta/predict:
+    post:
+      tags: [scoring]
+      operationId: predictEta
+      summary: Predict arrival time for one vessel
+      description: Needs `remaining_nm`. Returns 422 when it is null.
+      requestBody:
+        $ref: '#/components/requestBodies/SingleVessel'
+      responses:
+        '200':
+          description: ETA prediction
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EtaResult'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /v1/explain:
+    post:
+      tags: [scoring]
+      operationId: explainScore
+      summary: Explain one vessel's score
+      requestBody:
+        $ref: '#/components/requestBodies/SingleVessel'
+      responses:
+        '200':
+          description: Feature contributions and a short summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Explanation'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /v1/news/tag:
+    post:
+      tags: [language]
+      operationId: tagNews
+      summary: Tag news items with category, severity and region
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items:
+                    $ref: '#/components/schemas/NewsItem'
+      responses:
+        '200':
+          description: One tag set per input item, in the same order
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results]
+                properties:
+                  results:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/NewsTags'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
+  /v1/ask/sql:
+    post:
+      tags: [language]
+      operationId: askSql
+      summary: Turn a question into a SQL query
+      description: |
+        Generates SQL and never runs it. The caller must treat the result as untrusted: check that it is a single SELECT
+        over allow-listed views and run it with a read-only role, a timeout and a row limit.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AskSqlRequest'
+      responses:
+        '200':
+          description: Generated SQL, or null when the question cannot be answered from the schema
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AskSqlResult'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
+components:
+  requestBodies:
+    VesselBatch:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [items]
+            properties:
+              items:
+                type: array
+                minItems: 1
+                maxItems: 500
+                items:
+                  $ref: '#/components/schemas/VesselFeatures'
+    SingleVessel:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/VesselFeatures'
+
+  responses:
+    ValidationError:
+      description: Request failed validation (FastAPI's standard error body)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/HTTPValidationError'
+    Unavailable:
+      description: A required dependency, such as the LLM provider, is not configured or not responding
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+    Mmsi:
+      type: integer
+      minimum: 1
+      maximum: 999999999
+      description: Maritime Mobile Service Identity
+      examples: [230679000]
+
+    Index:
+      type: [number, 'null']
+      minimum: 0
+      maximum: 1
+      description: Normalised signal, 0 is none and 1 is the most severe. Null when unknown.
+
+    RiskLevel:
+      type: string
+      enum: [LOW, MEDIUM, HIGH]
+
+    Scorer:
+      type: string
+      enum: [RULE, ML, RULE_FALLBACK]
+      description: |
+        `ML`: a trained model. `RULE`: ml's rules, used when no trained model is loaded. `RULE_FALLBACK`: backend's local
+        rules, used when ml is unavailable. This service never returns `RULE_FALLBACK`; only backend assigns it.
+
+    VesselFeatures:
+      type: object
+      description: Features for one vessel at one moment. Null means unknown, never zero.
+      required: [mmsi, ts, lat, lon]
+      properties:
+        mmsi:
+          $ref: '#/components/schemas/Mmsi'
+        ts:
+          type: string
+          format: date-time
+          description: Time of the position (UTC)
+        lat:
+          type: number
+          minimum: -90
+          maximum: 90
+        lon:
+          type: number
+          minimum: -180
+          maximum: 180
+        sog:
+          type: [number, 'null']
+          minimum: 0
+          description: Speed over ground in knots. AIS 102.3 (not available) is sent as null.
+        cog:
+          type: [number, 'null']
+          minimum: 0
+          exclusiveMaximum: 360
+          description: Course over ground in degrees. AIS 360 (not available) is sent as null.
+        nav_status:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 15
+          description: AIS navigational status code
+        ship_type:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 255
+          description: AIS ship type code
+        length_m:
+          type: [number, 'null']
+          minimum: 0
+        draught_m:
+          type: [number, 'null']
+          minimum: 0
+          description: Draught in metres (AIS reports tenths of a metre)
+        dest_locode:
+          type: [string, 'null']
+          pattern: '^[A-Z]{2}[A-Z2-9]{3}$'
+          description: UN/LOCODE matched from the AIS destination text
+          examples: [FIHEL]
+        remaining_nm:
+          type: [number, 'null']
+          minimum: 0
+          description: Remaining distance to the destination in nautical miles
+        sog_mean_6h:
+          type: [number, 'null']
+          minimum: 0
+          description: Mean speed over the last 6 hours in knots
+        sog_drop_ratio:
+          type: [number, 'null']
+          description: 1 - sog / sog_mean_6h. Positive when slowing down, negative when speeding up.
+        congestion_idx:
+          $ref: '#/components/schemas/Index'
+        wave_height_m:
+          type: [number, 'null']
+          minimum: 0
+        wind_speed_ms:
+          type: [number, 'null']
+          minimum: 0
+        chokepoint_idx:
+          $ref: '#/components/schemas/Index'
+        news_idx:
+          $ref: '#/components/schemas/Index'
+        disaster_idx:
+          $ref: '#/components/schemas/Index'
+        reported_eta_hours:
+          type: [number, 'null']
+          description: Hours from `ts` to the ETA reported over AIS. Negative when that ETA has passed.
+
+    ScoreResult:
+      type: object
+      required:
+        - mmsi
+        - risk_score
+        - risk_level
+        - components
+        - top_reason
+        - eta_hours
+        - delay_hours
+        - anomaly_flag
+        - anomaly_reasons
+        - model_version
+        - scorer
+      properties:
+        mmsi:
+          $ref: '#/components/schemas/Mmsi'
+        risk_score:
+          type: number
+          minimum: 0
+          maximum: 100
+        risk_level:
+          $ref: '#/components/schemas/RiskLevel'
+        components:
+          type: object
+          description: Points each component adds to the score, keyed by component name
+          additionalProperties:
+            type: number
+          examples:
+            - weather: 22.5
+              congestion: 14
+        top_reason:
+          type: string
+          description: One plain sentence naming the main driver
+        eta_hours:
+          type: [number, 'null']
+          minimum: 0
+          description: Predicted hours to arrival, null without a destination
+        delay_hours:
+          type: [number, 'null']
+          description: eta_hours - reported_eta_hours. Negative means early.
+        anomaly_flag:
+          type: boolean
+        anomaly_reasons:
+          type: array
+          items:
+            type: string
+        model_version:
+          type: string
+          examples: [rule-1]
+        scorer:
+          $ref: '#/components/schemas/Scorer'
+
+    AnomalyResult:
+      type: object
+      required: [mmsi, anomaly_flag, anomaly_reasons, model_version]
+      properties:
+        mmsi:
+          $ref: '#/components/schemas/Mmsi'
+        anomaly_flag:
+          type: boolean
+        anomaly_reasons:
+          type: array
+          items:
+            type: string
+        model_version:
+          type: string
+
+    EtaResult:
+      type: object
+      required: [mmsi, eta_hours, delay_hours, model_version]
+      properties:
+        mmsi:
+          $ref: '#/components/schemas/Mmsi'
+        eta_hours:
+          type: number
+          minimum: 0
+        delay_hours:
+          type: [number, 'null']
+          description: eta_hours - reported_eta_hours, null without a reported ETA
+        model_version:
+          type: string
+
+    Explanation:
+      type: object
+      required: [mmsi, risk_score, contributions, summary, model_version, scorer]
+      properties:
+        mmsi:
+          $ref: '#/components/schemas/Mmsi'
+        risk_score:
+          type: number
+          minimum: 0
+          maximum: 100
+        contributions:
+          type: array
+          description: Sorted by absolute contribution, largest first
+          items:
+            type: object
+            required: [feature, value, contribution]
+            properties:
+              feature:
+                type: string
+                description: A `VesselFeatures` field name
+              value:
+                type: [number, string, 'null']
+              contribution:
+                type: number
+        summary:
+          type: string
+        model_version:
+          type: string
+        scorer:
+          $ref: '#/components/schemas/Scorer'
+
+    NewsItem:
+      type: object
+      required: [id, title]
+      properties:
+        id:
+          type: string
+          maxLength: 200
+        title:
+          type: string
+          minLength: 1
+          maxLength: 500
+        summary:
+          type: [string, 'null']
+          maxLength: 2000
+        published_at:
+          type: [string, 'null']
+          format: date-time
+
+    NewsTags:
+      type: object
+      required: [id, category, severity, regions]
+      properties:
+        id:
+          type: string
+        category:
+          type: string
+          enum: [CONFLICT, PIRACY, STRIKE, ACCIDENT, WEATHER, DISASTER, SANCTIONS, CONGESTION, OTHER]
+        severity:
+          type: number
+          minimum: 0
+          maximum: 1
+        regions:
+          type: array
+          description: Place names found in the text
+          items:
+            type: string
+
+    AskSqlRequest:
+      type: object
+      required: [question, schema_ddl]
+      properties:
+        question:
+          type: string
+          minLength: 1
+          maxLength: 500
+        schema_ddl:
+          type: string
+          maxLength: 20000
+          description: Definitions of the views the query may use. Sent by backend because this service has no database access.
+
+    AskSqlResult:
+      type: object
+      required: [sql, explanation]
+      properties:
+        sql:
+          type: [string, 'null']
+        explanation:
+          type: string
+          description: What the query returns, or why no query was produced
+
+    Health:
+      type: object
+      required: [status, model_loaded]
+      properties:
+        status:
+          type: string
+          const: UP
+        model_loaded:
+          type: boolean
+
+    ModelInfo:
+      type: object
+      required: [model_version, scorer, trained_at, training_data_origins, features, metrics]
+      properties:
+        model_version:
+          type: string
+        scorer:
+          $ref: '#/components/schemas/Scorer'
+        trained_at:
+          type: [string, 'null']
+          format: date-time
+        training_data_origins:
+          type: array
+          description: Every origin present in the training data. Empty for the rule scorer.
+          items:
+            $ref: '#/components/schemas/DataOrigin'
+        features:
+          type: array
+          items:
+            type: string
+        metrics:
+          type: object
+          description: Evaluation metrics by name. Empty for the rule scorer.
+          additionalProperties:
+            type: number
+
+    DataOrigin:
+      type: string
+      enum: [LIVE_DIGITRAFFIC, REPLAY, SIMULATED, SYNTHETIC, PAID_TRIAL]
+
+    Error:
+      type: object
+      required: [detail]
+      properties:
+        detail:
+          type: string
+
+    HTTPValidationError:
+      type: object
+      required: [detail]
+      properties:
+        detail:
+          type: array
+          items:
+            type: object
+            required: [loc, msg, type]
+            properties:
+              loc:
+                type: array
+                items:
+                  type: [string, integer]
+              msg:
+                type: string
+              type:
+                type: string

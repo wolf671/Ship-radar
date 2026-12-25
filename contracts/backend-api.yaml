@@ -1,0 +1,650 @@
+openapi: 3.1.0
+info:
+  title: Ship Risk Radar Backend API
+  version: 0.1.0
+  description: |
+    Planned endpoints for the web app. These are stubs: nothing is implemented yet, and each one is refined in the phase
+    that builds it.
+
+    Field names are camelCase. Every data record carries `dataOrigin`, and the UI shows a badge for anything other than
+    `LIVE_DIGITRAFFIC`. Errors are RFC 9457 problem details.
+servers:
+  - url: http://localhost:8080
+    description: Local development
+# No authentication yet: local demo only, the service binds to localhost.
+security: []
+tags:
+  - name: system
+    description: Service status
+  - name: vessels
+    description: Vessels, tracks and risk
+  - name: context
+    description: Alerts, ports, chokepoints and news
+  - name: ask
+    description: Questions in plain language
+  - name: stream
+    description: Live updates
+
+paths:
+  /api/v1/system/status:
+    get:
+      tags: [system]
+      operationId: getSystemStatus
+      summary: Ingest mode, provider freshness and ml availability
+      responses:
+        '200':
+          description: Current status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SystemStatus'
+
+  /api/v1/vessels:
+    get:
+      tags: [vessels]
+      operationId: listVessels
+      summary: Latest position and risk per vessel
+      parameters:
+        - name: bbox
+          in: query
+          description: minLon,minLat,maxLon,maxLat
+          schema:
+            type: array
+            minItems: 4
+            maxItems: 4
+            items:
+              type: number
+          style: form
+          explode: false
+        - name: riskLevel
+          in: query
+          schema:
+            $ref: '#/components/schemas/RiskLevel'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Vessels, highest risk first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/VesselSummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /api/v1/vessels/{mmsi}:
+    get:
+      tags: [vessels]
+      operationId: getVessel
+      summary: Vessel detail with its latest risk
+      parameters:
+        - $ref: '#/components/parameters/Mmsi'
+      responses:
+        '200':
+          description: Vessel detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VesselDetail'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/vessels/{mmsi}/track:
+    get:
+      tags: [vessels]
+      operationId: getVesselTrack
+      summary: Position history, oldest first
+      parameters:
+        - $ref: '#/components/parameters/Mmsi'
+        - $ref: '#/components/parameters/Hours'
+      responses:
+        '200':
+          description: Positions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Position'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/vessels/{mmsi}/risk/history:
+    get:
+      tags: [vessels]
+      operationId: getRiskHistory
+      summary: Risk score history, oldest first
+      parameters:
+        - $ref: '#/components/parameters/Mmsi'
+        - $ref: '#/components/parameters/Hours'
+      responses:
+        '200':
+          description: Scores
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RiskScore'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/vessels/{mmsi}/explanation:
+    get:
+      tags: [vessels]
+      operationId: getExplanation
+      summary: Why the vessel has its current score
+      parameters:
+        - $ref: '#/components/parameters/Mmsi'
+      responses:
+        '200':
+          description: Explanation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Explanation'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/MlUnavailable'
+
+  /api/v1/alerts:
+    get:
+      tags: [context]
+      operationId: listAlerts
+      summary: Recent alerts, newest first
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Alerts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Alert'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /api/v1/ports:
+    get:
+      tags: [context]
+      operationId: listPorts
+      summary: Ports with their congestion index
+      responses:
+        '200':
+          description: Ports
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Port'
+
+  /api/v1/chokepoints:
+    get:
+      tags: [context]
+      operationId: listChokepoints
+      summary: Chokepoints with their risk index
+      responses:
+        '200':
+          description: Chokepoints
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Chokepoint'
+
+  /api/v1/news:
+    get:
+      tags: [context]
+      operationId: listNews
+      summary: Tagged news, newest first
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: News items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NewsItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /api/v1/ask:
+    post:
+      tags: [ask]
+      operationId: ask
+      summary: Answer a question from the data
+      description: |
+        ml drafts the SQL. Backend accepts only a single SELECT over allow-listed views and runs it with a SELECT-only
+        role in a read-only transaction, with a timeout and a row limit.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [question]
+              properties:
+                question:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+      responses:
+        '200':
+          description: Rows and the SQL that produced them
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AskAnswer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '422':
+          description: The question cannot be answered, or the generated SQL was rejected
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '503':
+          $ref: '#/components/responses/MlUnavailable'
+
+  /api/v1/stream:
+    get:
+      tags: [stream]
+      operationId: stream
+      summary: Live updates over Server-Sent Events
+      description: |
+        Event names and the JSON in their `data` field:
+        - `vessel`: `VesselSummary`
+        - `alert`: `Alert`
+        - `status`: `SystemStatus`
+        - `heartbeat`: empty object
+
+        Missed events are not replayed. After a reconnect, reload the snapshot from `/api/v1/vessels`.
+      responses:
+        '200':
+          description: Event stream
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '503':
+          description: Too many open streams
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+
+components:
+  parameters:
+    Mmsi:
+      name: mmsi
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Mmsi'
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 1000
+        default: 200
+    Hours:
+      name: hours
+      in: query
+      description: How far back to look
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 168
+        default: 24
+
+  responses:
+    BadRequest:
+      description: Invalid input
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    NotFound:
+      description: Unknown vessel
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    MlUnavailable:
+      description: ml is unavailable and this feature has no fallback
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+
+  schemas:
+    Mmsi:
+      type: integer
+      minimum: 1
+      maximum: 999999999
+      examples: [230679000]
+
+    DataOrigin:
+      type: string
+      enum: [LIVE_DIGITRAFFIC, REPLAY, SIMULATED, SYNTHETIC, PAID_TRIAL]
+      description: Where the record came from. A derived record takes the least-real origin among its inputs.
+
+    RiskLevel:
+      type: string
+      enum: [LOW, MEDIUM, HIGH]
+
+    Scorer:
+      type: string
+      enum: [RULE, ML, RULE_FALLBACK]
+
+    Position:
+      type: object
+      required: [ts, lat, lon, sog, cog, navStatus, dataOrigin]
+      properties:
+        ts:
+          type: string
+          format: date-time
+        lat:
+          type: number
+        lon:
+          type: number
+        sog:
+          type: [number, 'null']
+          description: Knots
+        cog:
+          type: [number, 'null']
+          description: Degrees
+        navStatus:
+          type: [integer, 'null']
+        dataOrigin:
+          $ref: '#/components/schemas/DataOrigin'
+
+    RiskScore:
+      type: object
+      description: ml's `ScoreResult` plus the scoring time and origin
+      required:
+        - ts
+        - riskScore
+        - riskLevel
+        - components
+        - topReason
+        - etaHours
+        - delayHours
+        - anomalyFlag
+        - anomalyReasons
+        - modelVersion
+        - scorer
+        - dataOrigin
+      properties:
+        ts:
+          type: string
+          format: date-time
+        riskScore:
+          type: number
+          minimum: 0
+          maximum: 100
+        riskLevel:
+          $ref: '#/components/schemas/RiskLevel'
+        components:
+          type: object
+          additionalProperties:
+            type: number
+        topReason:
+          type: string
+        etaHours:
+          type: [number, 'null']
+        delayHours:
+          type: [number, 'null']
+        anomalyFlag:
+          type: boolean
+        anomalyReasons:
+          type: array
+          items:
+            type: string
+        modelVersion:
+          type: string
+        scorer:
+          $ref: '#/components/schemas/Scorer'
+        dataOrigin:
+          $ref: '#/components/schemas/DataOrigin'
+
+    VesselSummary:
+      type: object
+      required: [mmsi, name, shipType, position, risk, dataOrigin]
+      properties:
+        mmsi:
+          $ref: '#/components/schemas/Mmsi'
+        name:
+          type: [string, 'null']
+        shipType:
+          type: [integer, 'null']
+        position:
+          $ref: '#/components/schemas/Position'
+        risk:
+          description: Null until the vessel is first scored
+          oneOf:
+            - $ref: '#/components/schemas/RiskScore'
+            - type: 'null'
+        dataOrigin:
+          $ref: '#/components/schemas/DataOrigin'
+
+    VesselDetail:
+      allOf:
+        - $ref: '#/components/schemas/VesselSummary'
+        - type: object
+          required: [imo, callSign, lengthM, draughtM, destination, destLocode, reportedEta]
+          properties:
+            imo:
+              type: [integer, 'null']
+            callSign:
+              type: [string, 'null']
+            lengthM:
+              type: [number, 'null']
+            draughtM:
+              type: [number, 'null']
+            destination:
+              type: [string, 'null']
+              description: Raw AIS text typed by the crew
+            destLocode:
+              type: [string, 'null']
+            reportedEta:
+              type: [string, 'null']
+              format: date-time
+
+    Explanation:
+      type: object
+      required: [mmsi, riskScore, contributions, summary, modelVersion, scorer, dataOrigin]
+      properties:
+        mmsi:
+          $ref: '#/components/schemas/Mmsi'
+        riskScore:
+          type: number
+        contributions:
+          type: array
+          items:
+            type: object
+            required: [feature, value, contribution]
+            properties:
+              feature:
+                type: string
+              value:
+                type: [number, string, 'null']
+              contribution:
+                type: number
+        summary:
+          type: string
+        modelVersion:
+          type: string
+        scorer:
+          $ref: '#/components/schemas/Scorer'
+        dataOrigin:
+          $ref: '#/components/schemas/DataOrigin'
+
+    Alert:
+      type: object
+      required: [id, mmsi, ts, riskLevel, message, dataOrigin]
+      properties:
+        id:
+          type: integer
+          format: int64
+        mmsi:
+          $ref: '#/components/schemas/Mmsi'
+        ts:
+          type: string
+          format: date-time
+        riskLevel:
+          $ref: '#/components/schemas/RiskLevel'
+        message:
+          type: string
+        dataOrigin:
+          $ref: '#/components/schemas/DataOrigin'
+
+    Port:
+      type: object
+      required: [locode, name, lat, lon, congestionIdx, dataOrigin]
+      properties:
+        locode:
+          type: string
+        name:
+          type: string
+        lat:
+          type: number
+        lon:
+          type: number
+        congestionIdx:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 1
+        dataOrigin:
+          $ref: '#/components/schemas/DataOrigin'
+
+    Chokepoint:
+      type: object
+      required: [id, name, lat, lon, riskIdx, dataOrigin]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        lat:
+          type: number
+        lon:
+          type: number
+        riskIdx:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 1
+        dataOrigin:
+          $ref: '#/components/schemas/DataOrigin'
+
+    NewsItem:
+      type: object
+      required: [id, title, url, source, publishedAt, category, severity, dataOrigin]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        url:
+          type: string
+          format: uri
+        source:
+          type: string
+        publishedAt:
+          type: string
+          format: date-time
+        category:
+          type: [string, 'null']
+          description: Null until ml has tagged the item
+        severity:
+          type: [number, 'null']
+          minimum: 0
+          maximum: 1
+        dataOrigin:
+          $ref: '#/components/schemas/DataOrigin'
+
+    AskAnswer:
+      type: object
+      required: [question, sql, explanation, columns, rows, truncated, dataOrigins]
+      properties:
+        question:
+          type: string
+        sql:
+          type: string
+        explanation:
+          type: string
+        columns:
+          type: array
+          items:
+            type: string
+        rows:
+          type: array
+          items:
+            type: array
+            items:
+              type: [string, number, boolean, 'null']
+        truncated:
+          type: boolean
+          description: True when the row limit cut the result
+        dataOrigins:
+          type: array
+          description: Every origin present in the queried views, so the UI can show a badge even for aggregates
+          items:
+            $ref: '#/components/schemas/DataOrigin'
+
+    SystemStatus:
+      type: object
+      required: [ingestMode, mlAvailable, activeScorer, providers]
+      properties:
+        ingestMode:
+          type: string
+          enum: [LIVE, REPLAY]
+        mlAvailable:
+          type: boolean
+        activeScorer:
+          $ref: '#/components/schemas/Scorer'
+        providers:
+          type: array
+          items:
+            type: object
+            required: [name, lastSuccessAt, healthy]
+            properties:
+              name:
+                type: string
+              lastSuccessAt:
+                type: [string, 'null']
+                format: date-time
+              healthy:
+                type: boolean
+
+    ProblemDetail:
+      type: object
+      description: RFC 9457 problem details
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
