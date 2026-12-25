@@ -1,0 +1,162 @@
+{
+  "version": "20261225-1535-6db33e0",
+  "trained_at": "2026-12-25T15:35:10+00:00",
+  "data_origin": "SYNTHETIC",
+  "train_window": [
+    "2026-01-03",
+    "2026-10-16"
+  ],
+  "n_samples": 19760,
+  "features": [
+    "remaining_nm",
+    "sog",
+    "sog_mean_6h",
+    "sog_std_6h",
+    "ship_type",
+    "length_m",
+    "draught_m",
+    "hour_of_day",
+    "day_of_week",
+    "dest_locode",
+    "congestion_idx",
+    "wave_height_m",
+    "wind_speed_ms",
+    "chokepoint_idx",
+    "reported_eta_hours"
+  ],
+  "metrics_vs_baselines": {
+    "all": {
+      "model": {
+        "n": 4240,
+        "mae": 5.63,
+        "p90": 14.49
+      },
+      "distance_speed": {
+        "n": 4240,
+        "mae": 8.91,
+        "p90": 18.77
+      },
+      "reported_eta": {
+        "n": 4037,
+        "mae": 8.82,
+        "p90": 20.79
+      }
+    },
+    "0-50 nm": {
+      "model": {
+        "n": 872,
+        "mae": 2.75,
+        "p90": 7.23
+      },
+      "distance_speed": {
+        "n": 872,
+        "mae": 4.41,
+        "p90": 10.2
+      },
+      "reported_eta": {
+        "n": 837,
+        "mae": 6.19,
+        "p90": 14.28
+      }
+    },
+    "50-200 nm": {
+      "model": {
+        "n": 1011,
+        "mae": 1.79,
+        "p90": 4.48
+      },
+      "distance_speed": {
+        "n": 1011,
+        "mae": 4.14,
+        "p90": 9.53
+      },
+      "reported_eta": {
+        "n": 958,
+        "mae": 5.6,
+        "p90": 10.63
+      }
+    },
+    "200-1000 nm": {
+      "model": {
+        "n": 951,
+        "mae": 2.61,
+        "p90": 6.49
+      },
+      "distance_speed": {
+        "n": 951,
+        "mae": 5.0,
+        "p90": 9.56
+      },
+      "reported_eta": {
+        "n": 901,
+        "mae": 5.58,
+        "p90": 10.78
+      }
+    },
+    "over 1000 nm": {
+      "model": {
+        "n": 1406,
+        "mae": 12.22,
+        "p90": 26.28
+      },
+      "distance_speed": {
+        "n": 1406,
+        "mae": 17.78,
+        "p90": 31.15
+      },
+      "reported_eta": {
+        "n": 1341,
+        "mae": 14.94,
+        "p90": 31.55
+      }
+    },
+    "with a reported ETA": {
+      "model": {
+        "n": 4037,
+        "mae": 5.55,
+        "p90": 14.43
+      },
+      "distance_speed": {
+        "n": 4037,
+        "mae": 8.96,
+        "p90": 18.71
+      },
+      "reported_eta": {
+        "n": 4037,
+        "mae": 8.82,
+        "p90": 20.79
+      }
+    }
+  },
+  "lightgbm_version": "4.7.0",
+  "n_voyages": 2470,
+  "n_test_samples": 4240,
+  "n_test_voyages": 530,
+  "destinations": [
+    "AEJEA",
+    "FIHEL",
+    "FIHMN",
+    "FIKTK",
+    "FIRAU",
+    "FITKU",
+    "INMAA",
+    "INMUN",
+    "INNSA",
+    "LKCMB",
+    "OMSLL",
+    "SGSIN"
+  ],
+  "params": {
+    "objective": "l1",
+    "learning_rate": 0.05,
+    "min_data_in_leaf": 30,
+    "feature_fraction": 0.9,
+    "seed": 42,
+    "deterministic": true,
+    "force_row_wise": true,
+    "verbosity": -1,
+    "num_leaves": 63,
+    "trees": 613
+  },
+  "uncommitted_changes": true
+}

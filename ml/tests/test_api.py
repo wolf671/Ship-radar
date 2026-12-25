@@ -21,15 +21,16 @@ NORMAL = {"speed_delta_kn": 0.1, "course_delta_deg": 1, "gap_minutes": 1, "dista
 ODD = {"speed_delta_kn": 20, "course_delta_deg": 170, "gap_minutes": 45, "distance_jump_nm": 60}
 WEIGHTS = {
     "congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 0, "news": 0, "disaster": 1,
+    "predicted_delay": 0,
 }  # fmt: skip
 
 
 @pytest.fixture
 def client() -> Iterator[TestClient]:
-    shipped = app.state.anomaly_model
-    app.state.anomaly_model = None
+    shipped = app.state.anomaly_model, app.state.eta_model
+    app.state.anomaly_model = app.state.eta_model = None
     yield TestClient(app)
-    app.state.anomaly_model = shipped
+    app.state.anomaly_model, app.state.eta_model = shipped
 
 
 @pytest.fixture
@@ -54,18 +55,20 @@ def test_scores_in_the_order_of_the_request(client: TestClient) -> None:
     first, second = response.json()["results"]
     assert first == {
         "mmsi": 2,
-        "risk_score": 10,
+        "risk_score": 9,
         "risk_level": "LOW",
         "components": {
             "congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 0, "news": 0,
-            "disaster": 10,
+            "disaster": 8.5, "predicted_delay": 0,
         },
         "top_reason": "Disaster alert near the vessel or its route",
         "eta_hours": None,
         "delay_hours": None,
+        "eta_reasons": [],
+        "eta_model_origin": None,
         "anomaly_flag": True,
         "anomaly_reasons": ["No AIS signal for 40 minutes"],
-        "model_version": "rule-1",
+        "model_version": "rule-2",
         "scorer": "RULE",
     }  # fmt: skip
     assert (second["mmsi"], second["risk_score"], second["anomaly_flag"]) == (1, 0, False)
@@ -135,7 +138,7 @@ def test_model_adds_to_the_rules(client: TestClient, model: AnomalyModel) -> Non
     ]
     assert results[0]["model_version"] == "anomaly-rules-1+iforest-test"
     info = client.get("/v1/model/info").json()
-    assert (info["scorer"], info["model_version"]) == ("RULE", "rule-1")
+    assert (info["scorer"], info["model_version"]) == ("RULE", "rule-2")
     assert info["anomaly_model"]["training_data_origins"] == ["REPLAY"]
 
 

@@ -82,6 +82,21 @@ class SimulationTest {
     }
 
     @Test
+    void theSlowVesselIsLaterThanItsCrewReports() {
+        Simulation.Ship ship = ship(Simulation.Behaviour.SLOW_DOWN);
+        double length = ROUTES.get(ship.route()).line().length();
+        for (int minute = 0; minute < 120; minute++) {
+            Instant at = NOW.plus(Duration.ofMinutes(minute));
+            double reportedHours = Duration.between(at, simulation.vessel(ship, at).reportedEta()).toMinutes() / 60.0;
+            // From the strait it is at most the whole route. 17 knots is the fastest normal speed
+            assertThat(reportedHours).as("after %d minutes", minute).isPositive().isLessThan(length / 10 / 12);
+        }
+        Instant cycle = Instant.parse("2026-12-25T10:00:00Z");
+        assertThat(simulation.vessel(ship, cycle.plusSeconds(60)).reportedEta())
+                .as("the crew does not touch it").isEqualTo(simulation.vessel(ship, cycle.plusSeconds(7000)).reportedEta());
+    }
+
+    @Test
     void threeVesselsQueueInTheNhavaShevaAnchorage() {
         List<Simulation.Ship> queue = Simulation.FLEET.stream()
                 .filter(ship -> ship.behaviour() == Simulation.Behaviour.QUEUE).toList();

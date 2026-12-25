@@ -2,6 +2,39 @@
 
 ## Done
 
+**Phase 8: ETA model and SHAP reasons (2026-12-25).** ml predicts when a vessel arrives, says why, and the delay counts in the score. See
+[RISK_MODEL.md](RISK_MODEL.md#predicted-arrival).
+
+**The model is trained on synthetic voyages. The table shows that the training works. It is not an accuracy for real ships.** There were 0 usable
+real arrivals, and 300 are needed. Mean absolute error / error that 90% stay below, in hours, for 530 test voyages that arrived after all training
+voyages (model `20261225-1535-6db33e0`):
+
+| Test samples | n | Model | Distance / mean speed | Reported ETA |
+|---|---|---|---|---|
+| all | 4240 | 5.6 / 14.5 | 8.9 / 18.8 | 8.8 / 20.8 |
+| 0-50 nm | 872 | 2.8 / 7.2 | 4.4 / 10.2 | 6.2 / 14.3 |
+| 50-200 nm | 1011 | 1.8 / 4.5 | 4.1 / 9.5 | 5.6 / 10.6 |
+| 200-1000 nm | 951 | 2.6 / 6.5 | 5.0 / 9.6 | 5.6 / 10.8 |
+| over 1000 nm | 1406 | 12.2 / 26.3 | 17.8 / 31.1 | 14.9 / 31.6 |
+| with a reported ETA | 4037 | 5.5 / 14.4 | 9.0 / 18.7 | 8.8 / 20.8 |
+
+- ml: LightGBM model with model card, three reasons per prediction, `ETA_MODEL_VERSION` to pin one.
+- Backend: seventh component `predicted_delay`, `POST /api/v1/admin/models`, model registry, hourly training data of live vessels.
+- Web: predicted next to reported ETA, the delay in words, the reasons, and a note that the model is trained on synthetic data.
+- Checked in the running app: the migration of an existing database, the model in `model_registry`, the vessel panel, and an outage of ml
+  (`RULE_FALLBACK` after 6 seconds, `ML` again 58 seconds after the restart).
+
+Differences from the phase brief:
+- The score stays the weighted sum. `scorer` is `ML` only for vessels with a prediction of the model. Moored vessels and vessels without a known
+  destination keep `RULE`.
+- Reasons come from LightGBM's own SHAP values, which are faster. A test compares them with `shap.TreeExplainer`.
+- Without the model, the delay is estimated from distance and mean speed, also in backend's fallback. Fallback scores can therefore differ.
+- An ETA that passed more than 24 hours ago gives no delay.
+- Backend also records the model that ml uses by itself, because the admin endpoint is off without `ADMIN_TOKEN`.
+- The slow simulated vessel reports an ETA from before its problems: normal speed, minus 8 hours that it lost already.
+- The remaining distance of simulated vessels is divided by `SIM_SPEEDUP`, or their predictions would not fit their ETA.
+- `voyage.predicted_eta` stays empty. The API computes it from the latest score, because an update every minute would fill `audit_log`.
+
 **Phase 7: scoring and fallback (2026-12-25).** Every active vessel gets a score, a reason and a level once a minute. See
 [RISK_MODEL.md](RISK_MODEL.md) and "Scoring" in [ARCHITECTURE.md](ARCHITECTURE.md). **The weights are design choices, not validated.**
 - ml: scores and anomaly rules for up to 1,000 vessels per request, an IsolationForest trained on recorded live positions, model info.
@@ -111,7 +144,8 @@ Differences from the phase brief:
 
 ## Next (proposed order)
 
-1. Trained risk and ETA model, explanations, news tagging, questions.
+1. Explanations, news tagging, questions.
+2. Train the ETA model on real arrivals, after about 10 days with `AIS_PROVIDER=digitraffic`.
 
 ## Versions (checked 2026-12-25)
 
@@ -126,6 +160,8 @@ Differences from the phase brief:
 | Python | 3.13 | 3.13.18 | 3.15 is the newest line |
 | FastAPI, uvicorn, ruff, pytest | `ml/uv.lock` | 0.168.4, 0.58.0, 0.17.8, 9.2.0 | Tests use `httpx2`: Starlette deprecated `httpx` |
 | scikit-learn, joblib | `ml/uv.lock` | 1.10.0, 1.6.x | The saved anomaly model needs the scikit-learn version it was made with |
+| LightGBM | `ml/uv.lock` | 4.7.0 | Needs `libgomp1` in the image |
+| shap, psycopg | `ml/uv.lock` | 0.54.1, 3.3.x | Only for tests and training, not in the ml image |
 | uv | 0.14.0 | 0.14.0 | Pinned in `ml/Dockerfile` |
 | Angular | 22.3.x, `web/package-lock.json` | core 22.3.4, cli 22.3.2, Material 22.3.5 | |
 | TypeScript | 6.0.x | 6.0.3 in range, 7.1.2 overall | Angular 22 needs `>=6.0 <6.1` |
@@ -154,6 +190,8 @@ Docker Hub registry, docs.spring.io. Python versions came from endoflife.date.
 - [ ] Waiting out the full 300 second health timeout. The faster path, a container that exits, was tested.
 - [ ] A live GDELT headline in the running app: none had arrived by the end of phase 6.
 - [ ] Signal polling for longer than an hour.
+- [ ] Accuracy of the ETA model on real ships.
+- [ ] Collecting and training with real arrivals from start to end: only tested with made-up rows.
 - [ ] `RECORD_REPLAY=true` on Linux: the container user may not be allowed to write to `data/replay`.
 - [ ] Digitraffic for longer than a few minutes, including the size of the database after 48 hours.
 

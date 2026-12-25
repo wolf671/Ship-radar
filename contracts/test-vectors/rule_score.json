@@ -1,14 +1,15 @@
 {
-  "about": "Examples that ml (Python) and backend (Java) must both reproduce exactly. The expected values were worked out by hand from docs/RISK_MODEL.md, not copied from either program. Features that are left out are null.",
-  "model_version": "rule-1",
-  "default_weights": {"congestion": 0.25, "weather": 0.20, "chokepoint": 0.20, "speed_drop": 0.15, "news": 0.10, "disaster": 0.10},
+  "about": "Examples that ml (Python) and backend (Java) must both reproduce exactly. The expected values follow from docs/RISK_MODEL.md and were not copied from either program. Features that are left out are null. eta_hours is the estimate from distance and mean speed, used without an ETA model.",
+  "model_version": "rule-2",
+  "default_weights": {"congestion": 0.2125, "weather": 0.17, "chokepoint": 0.17, "speed_drop": 0.1275, "news": 0.085, "disaster": 0.085, "predicted_delay": 0.15},
   "scores": [
     {
       "name": "nothing known",
       "features": {},
       "expected": {
         "risk_score": 0, "risk_level": "LOW", "top_reason": "No risk factor found",
-        "components": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 0, "news": 0, "disaster": 0}
+        "eta_hours": null, "delay_hours": null,
+        "components": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 0, "news": 0, "disaster": 0, "predicted_delay": 0}
       }
     },
     {
@@ -16,39 +17,44 @@
       "features": {"nav_status": 0, "sog": 14.1, "remaining_nm": 500, "sog_drop_ratio": 0.06},
       "expected": {
         "risk_score": 1, "risk_level": "LOW", "top_reason": "No risk factor found",
-        "components": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 0.9, "news": 0, "disaster": 0}
+        "eta_hours": null, "delay_hours": null,
+        "components": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 0.77, "news": 0, "disaster": 0, "predicted_delay": 0}
       }
     },
     {
       "name": "queue at anchor, three times the usual number",
       "features": {"nav_status": 1, "sog": 0.1, "congestion_idx": 1, "congestion_locode": "INNSA", "vessels_waiting": 9, "vessels_usual": 3},
       "expected": {
-        "risk_score": 25, "risk_level": "LOW", "top_reason": "Waiting at INNSA anchorage: 9 ships queued, 3x normal",
-        "components": {"congestion": 25, "weather": 0, "chokepoint": 0, "speed_drop": 0, "news": 0, "disaster": 0}
+        "risk_score": 21, "risk_level": "LOW", "top_reason": "Waiting at INNSA anchorage: 9 ships queued, 3x normal",
+        "eta_hours": null, "delay_hours": null,
+        "components": {"congestion": 21.25, "weather": 0, "chokepoint": 0, "speed_drop": 0, "news": 0, "disaster": 0, "predicted_delay": 0}
       }
     },
     {
       "name": "one ship waits at the destination, no history",
       "features": {"nav_status": 0, "congestion_idx": 0.33, "congestion_locode": "SGSIN", "vessels_waiting": 1},
       "expected": {
-        "risk_score": 8, "risk_level": "LOW", "top_reason": "Queue at SGSIN: 1 ship waiting",
-        "components": {"congestion": 8.25, "weather": 0, "chokepoint": 0, "speed_drop": 0, "news": 0, "disaster": 0}
+        "risk_score": 7, "risk_level": "LOW", "top_reason": "Queue at SGSIN: 1 ship waiting",
+        "eta_hours": null, "delay_hours": null,
+        "components": {"congestion": 7.01, "weather": 0, "chokepoint": 0, "speed_drop": 0, "news": 0, "disaster": 0, "predicted_delay": 0}
       }
     },
     {
       "name": "waves count half, wind counts less",
       "features": {"wave_height_m": 4, "wind_speed_ms": 14.6},
       "expected": {
-        "risk_score": 10, "risk_level": "LOW", "top_reason": "Rough weather: waves up to 4.0 m, wind up to 15 m/s",
-        "components": {"congestion": 0, "weather": 10, "chokepoint": 0, "speed_drop": 0, "news": 0, "disaster": 0}
+        "risk_score": 9, "risk_level": "LOW", "top_reason": "Rough weather: waves up to 4.0 m, wind up to 15 m/s",
+        "eta_hours": null, "delay_hours": null,
+        "components": {"congestion": 0, "weather": 8.5, "chokepoint": 0, "speed_drop": 0, "news": 0, "disaster": 0, "predicted_delay": 0}
       }
     },
     {
       "name": "wind alone, above its maximum",
       "features": {"wind_speed_ms": 30},
       "expected": {
-        "risk_score": 20, "risk_level": "LOW", "top_reason": "Rough weather: wind up to 30 m/s",
-        "components": {"congestion": 0, "weather": 20, "chokepoint": 0, "speed_drop": 0, "news": 0, "disaster": 0}
+        "risk_score": 17, "risk_level": "LOW", "top_reason": "Rough weather: wind up to 30 m/s",
+        "eta_hours": null, "delay_hours": null,
+        "components": {"congestion": 0, "weather": 17, "chokepoint": 0, "speed_drop": 0, "news": 0, "disaster": 0, "predicted_delay": 0}
       }
     },
     {
@@ -56,31 +62,35 @@
       "features": {"wave_height_m": 1.9, "wind_speed_ms": 12},
       "expected": {
         "risk_score": 0, "risk_level": "LOW", "top_reason": "No risk factor found",
-        "components": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 0, "news": 0, "disaster": 0}
+        "eta_hours": null, "delay_hours": null,
+        "components": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 0, "news": 0, "disaster": 0, "predicted_delay": 0}
       }
     },
     {
       "name": "speed drop of exactly half at sea counts in full",
       "features": {"nav_status": 0, "sog": 6, "sog_mean_6h": 12, "sog_drop_ratio": 0.5, "remaining_nm": 20.1},
       "expected": {
-        "risk_score": 15, "risk_level": "LOW", "top_reason": "Speed dropped to 6.0 knots, 50% below the average of the last 6 hours",
-        "components": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 15, "news": 0, "disaster": 0}
+        "risk_score": 13, "risk_level": "LOW", "top_reason": "Speed dropped to 6.0 knots, 50% below the average of the last 6 hours",
+        "eta_hours": 1.68, "delay_hours": null,
+        "components": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 12.75, "news": 0, "disaster": 0, "predicted_delay": 0}
       }
     },
     {
       "name": "smaller speed drop counts in part",
       "features": {"nav_status": 0, "sog": 9, "sog_mean_6h": 12, "sog_drop_ratio": 0.25, "remaining_nm": 400},
       "expected": {
-        "risk_score": 4, "risk_level": "LOW", "top_reason": "Speed dropped to 9.0 knots, 25% below the average of the last 6 hours",
-        "components": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 3.75, "news": 0, "disaster": 0}
+        "risk_score": 3, "risk_level": "LOW", "top_reason": "Speed dropped to 9.0 knots, 25% below the average of the last 6 hours",
+        "eta_hours": 33.33, "delay_hours": null,
+        "components": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 3.19, "news": 0, "disaster": 0, "predicted_delay": 0}
       }
     },
     {
       "name": "large speed drop with an unknown destination counts by its size",
       "features": {"nav_status": 0, "sog": 2, "sog_mean_6h": 10, "sog_drop_ratio": 0.8},
       "expected": {
-        "risk_score": 12, "risk_level": "LOW", "top_reason": "Speed dropped to 2.0 knots, 80% below the average of the last 6 hours",
-        "components": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 12, "news": 0, "disaster": 0}
+        "risk_score": 10, "risk_level": "LOW", "top_reason": "Speed dropped to 2.0 knots, 80% below the average of the last 6 hours",
+        "eta_hours": null, "delay_hours": null,
+        "components": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 10.2, "news": 0, "disaster": 0, "predicted_delay": 0}
       }
     },
     {
@@ -88,7 +98,8 @@
       "features": {"nav_status": 0, "sog": 4, "sog_mean_6h": 14, "sog_drop_ratio": 0.71, "remaining_nm": 20},
       "expected": {
         "risk_score": 0, "risk_level": "LOW", "top_reason": "No risk factor found",
-        "components": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 0, "news": 0, "disaster": 0}
+        "eta_hours": 1.43, "delay_hours": null,
+        "components": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 0, "news": 0, "disaster": 0, "predicted_delay": 0}
       }
     },
     {
@@ -96,7 +107,8 @@
       "features": {"nav_status": 5, "sog": 0, "sog_mean_6h": 11, "sog_drop_ratio": 1, "remaining_nm": 300},
       "expected": {
         "risk_score": 0, "risk_level": "LOW", "top_reason": "No risk factor found",
-        "components": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 0, "news": 0, "disaster": 0}
+        "eta_hours": null, "delay_hours": null,
+        "components": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 0, "news": 0, "disaster": 0, "predicted_delay": 0}
       }
     },
     {
@@ -104,64 +116,117 @@
       "features": {"nav_status": 0, "sog": 15, "sog_mean_6h": 10, "sog_drop_ratio": -0.5, "remaining_nm": 300},
       "expected": {
         "risk_score": 0, "risk_level": "LOW", "top_reason": "No risk factor found",
-        "components": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 0, "news": 0, "disaster": 0}
+        "eta_hours": 30, "delay_hours": null,
+        "components": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 0, "news": 0, "disaster": 0, "predicted_delay": 0}
       }
     },
     {
       "name": "exactly 39.5 rounds up to MEDIUM, and the first of equal components is named",
-      "features": {"nav_status": 0, "congestion_idx": 0.8, "congestion_locode": "LKCMB", "vessels_waiting": 4, "vessels_usual": 5, "chokepoint_idx": 0.975, "chokepoint_name": "Suez Canal"},
+      "features": {"nav_status": 0, "wave_height_m": 6, "chokepoint_idx": 1, "chokepoint_name": "Suez Canal", "remaining_nm": 288, "sog_mean_6h": 10, "reported_eta_hours": 20},
       "expected": {
-        "risk_score": 40, "risk_level": "MEDIUM", "top_reason": "Queue at LKCMB: 4 ships waiting",
-        "components": {"congestion": 20, "weather": 0, "chokepoint": 19.5, "speed_drop": 0, "news": 0, "disaster": 0}
-      }
-    },
-    {
-      "name": "exactly 2.5 rounds up, not to the even number",
-      "features": {"news_idx": 0.25},
-      "expected": {
-        "risk_score": 3, "risk_level": "LOW", "top_reason": "Disruptive news about the route or destination",
-        "components": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 0, "news": 2.5, "disaster": 0}
+        "risk_score": 40, "risk_level": "MEDIUM", "top_reason": "Rough weather: waves up to 6.0 m",
+        "eta_hours": 28.8, "delay_hours": 8.8,
+        "components": {"congestion": 0, "weather": 17, "chokepoint": 17, "speed_drop": 0, "news": 0, "disaster": 0, "predicted_delay": 5.5}
       }
     },
     {
       "name": "39 is still LOW",
-      "features": {"chokepoint_idx": 1, "chokepoint_name": "Strait of Hormuz", "wave_height_m": 5.8},
+      "features": {"nav_status": 0, "wave_height_m": 6, "chokepoint_idx": 1, "chokepoint_name": "Suez Canal", "remaining_nm": 287.8, "sog_mean_6h": 10, "reported_eta_hours": 20},
       "expected": {
-        "risk_score": 39, "risk_level": "LOW", "top_reason": "Traffic disruption at Strait of Hormuz, on or near the route",
-        "components": {"congestion": 0, "weather": 19, "chokepoint": 20, "speed_drop": 0, "news": 0, "disaster": 0}
+        "risk_score": 39, "risk_level": "LOW", "top_reason": "Rough weather: waves up to 6.0 m",
+        "eta_hours": 28.78, "delay_hours": 8.78,
+        "components": {"congestion": 0, "weather": 17, "chokepoint": 17, "speed_drop": 0, "news": 0, "disaster": 0, "predicted_delay": 5.49}
       }
     },
     {
-      "name": "storm, closure, news and a slow ship make HIGH",
-      "features": {"nav_status": 0, "sog": 3, "sog_mean_6h": 7.5, "sog_drop_ratio": 0.6, "remaining_nm": 2000, "wave_height_m": 6.5, "wind_speed_ms": 24, "chokepoint_idx": 1, "chokepoint_name": "Bab el-Mandeb", "news_idx": 1, "disaster_idx": 1},
+      "name": "exactly 2.5 rounds up, not to the even number",
+      "features": {"nav_status": 0, "remaining_nm": 140, "sog_mean_6h": 10, "reported_eta_hours": 10},
       "expected": {
-        "risk_score": 75, "risk_level": "HIGH", "top_reason": "Rough weather: waves up to 6.5 m, wind up to 24 m/s",
-        "components": {"congestion": 0, "weather": 20, "chokepoint": 20, "speed_drop": 15, "news": 10, "disaster": 10}
+        "risk_score": 3, "risk_level": "LOW", "top_reason": "Predicted to arrive 4 hours after the reported ETA",
+        "eta_hours": 14, "delay_hours": 4,
+        "components": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 0, "news": 0, "disaster": 0, "predicted_delay": 2.5}
       }
     },
     {
-      "name": "exactly 70 is HIGH",
-      "features": {"nav_status": 1, "congestion_idx": 1, "wave_height_m": 6, "chokepoint_idx": 0.75, "disaster_idx": 1},
+      "name": "storm, closure, news, a slow ship and a late arrival make HIGH",
+      "features": {"nav_status": 0, "sog": 3, "sog_mean_6h": 7.5, "sog_drop_ratio": 0.6, "remaining_nm": 2000, "reported_eta_hours": 240, "wave_height_m": 6.5, "wind_speed_ms": 24, "chokepoint_idx": 1, "chokepoint_name": "Bab el-Mandeb", "news_idx": 1, "disaster_idx": 1},
+      "expected": {
+        "risk_score": 79, "risk_level": "HIGH", "top_reason": "Rough weather: waves up to 6.5 m, wind up to 24 m/s",
+        "eta_hours": 266.67, "delay_hours": 26.67,
+        "components": {"congestion": 0, "weather": 17, "chokepoint": 17, "speed_drop": 12.75, "news": 8.5, "disaster": 8.5, "predicted_delay": 15}
+      }
+    },
+    {
+      "name": "exactly 70 is HIGH, and slower than one knot counts as one",
+      "features": {"nav_status": 1, "congestion_idx": 1, "wave_height_m": 6, "chokepoint_idx": 1, "remaining_nm": 10, "sog_mean_6h": 0.1, "reported_eta_hours": -20},
       "expected": {
         "risk_score": 70, "risk_level": "HIGH", "top_reason": "Port congestion",
-        "components": {"congestion": 25, "weather": 20, "chokepoint": 15, "speed_drop": 0, "news": 0, "disaster": 10}
+        "eta_hours": 10, "delay_hours": 30,
+        "components": {"congestion": 21.25, "weather": 17, "chokepoint": 17, "speed_drop": 0, "news": 0, "disaster": 0, "predicted_delay": 15}
       }
     },
     {
       "name": "everything at its maximum",
-      "features": {"nav_status": 0, "sog": 0, "sog_drop_ratio": 1, "remaining_nm": 500, "congestion_idx": 1, "wave_height_m": 9, "chokepoint_idx": 1, "news_idx": 1, "disaster_idx": 1},
+      "features": {"nav_status": 0, "sog": 0, "sog_mean_6h": 10, "sog_drop_ratio": 1, "remaining_nm": 500, "reported_eta_hours": 10, "congestion_idx": 1, "wave_height_m": 9, "chokepoint_idx": 1, "news_idx": 1, "disaster_idx": 1},
       "expected": {
         "risk_score": 100, "risk_level": "HIGH", "top_reason": "Port congestion",
-        "components": {"congestion": 25, "weather": 20, "chokepoint": 20, "speed_drop": 15, "news": 10, "disaster": 10}
+        "eta_hours": 50, "delay_hours": 40,
+        "components": {"congestion": 21.25, "weather": 17, "chokepoint": 17, "speed_drop": 12.75, "news": 8.5, "disaster": 8.5, "predicted_delay": 15}
+      }
+    },
+    {
+      "name": "arriving early gives nothing",
+      "features": {"nav_status": 0, "remaining_nm": 100, "sog_mean_6h": 10, "reported_eta_hours": 30.5},
+      "expected": {
+        "risk_score": 0, "risk_level": "LOW", "top_reason": "No risk factor found",
+        "eta_hours": 10, "delay_hours": -20.5,
+        "components": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 0, "news": 0, "disaster": 0, "predicted_delay": 0}
+      }
+    },
+    {
+      "name": "an ETA that passed 24 hours ago still counts",
+      "features": {"nav_status": 1, "remaining_nm": 10, "sog_mean_6h": 1, "reported_eta_hours": -24},
+      "expected": {
+        "risk_score": 15, "risk_level": "LOW", "top_reason": "Predicted to arrive 34 hours after the reported ETA",
+        "eta_hours": 10, "delay_hours": 34,
+        "components": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 0, "news": 0, "disaster": 0, "predicted_delay": 15}
+      }
+    },
+    {
+      "name": "an older one was not updated and gives no delay",
+      "features": {"nav_status": 1, "remaining_nm": 10, "sog_mean_6h": 1, "reported_eta_hours": -24.1},
+      "expected": {
+        "risk_score": 0, "risk_level": "LOW", "top_reason": "No risk factor found",
+        "eta_hours": 10, "delay_hours": null,
+        "components": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 0, "news": 0, "disaster": 0, "predicted_delay": 0}
+      }
+    },
+    {
+      "name": "moored ships have arrived",
+      "features": {"nav_status": 5, "remaining_nm": 3, "sog_mean_6h": 1, "reported_eta_hours": -5},
+      "expected": {
+        "risk_score": 0, "risk_level": "LOW", "top_reason": "No risk factor found",
+        "eta_hours": null, "delay_hours": null,
+        "components": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 0, "news": 0, "disaster": 0, "predicted_delay": 0}
+      }
+    },
+    {
+      "name": "no estimate without a mean speed",
+      "features": {"nav_status": 0, "remaining_nm": 300, "reported_eta_hours": 5},
+      "expected": {
+        "risk_score": 0, "risk_level": "LOW", "top_reason": "No risk factor found",
+        "eta_hours": null, "delay_hours": null,
+        "components": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 0, "news": 0, "disaster": 0, "predicted_delay": 0}
       }
     },
     {
       "name": "other weights",
-      "weights": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 0, "news": 0.3, "disaster": 0.7},
+      "weights": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 0, "news": 0.3, "disaster": 0.7, "predicted_delay": 0},
       "features": {"congestion_idx": 1, "news_idx": 1, "disaster_idx": 0.6},
       "expected": {
         "risk_score": 72, "risk_level": "HIGH", "top_reason": "Disaster alert near the vessel or its route",
-        "components": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 0, "news": 30, "disaster": 42}
+        "eta_hours": null, "delay_hours": null,
+        "components": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 0, "news": 30, "disaster": 42, "predicted_delay": 0}
       }
     }
   ],

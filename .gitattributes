@@ -6,3 +6,5 @@ mvnw text eol=lf
 *.bat text eol=crlf
 *.ps1 text eol=crlf
 *.sql text eol=lf
+# LightGBM stores byte offsets: with CRLF, loading the model crashes ml
+ml/models/eta_lgbm/*/model.txt text eol=lf

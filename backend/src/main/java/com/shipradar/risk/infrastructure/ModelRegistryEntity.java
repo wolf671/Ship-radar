@@ -28,7 +28,7 @@ class ModelRegistryEntity {
     DataOrigin dataOrigin;
 
     @JdbcTypeCode(SqlTypes.JSON)
-    Map<String, Double> metrics;
+    Map<String, Object> metrics;
 
     @JdbcTypeCode(SqlTypes.JSON)
     List<String> featureList;

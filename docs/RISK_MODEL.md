@@ -1,25 +1,27 @@
 # Risk model
 
-How a vessel gets its risk score. Model version: `rule-1`.
+How a vessel gets its risk score. Version of the rules: `rule-2`. With a predicted
+arrival the version also names the ETA model, for example `rule-2+20261225-1535-6db33e0`.
 
 **The weights and thresholds below are design choices. They are not validated:** nobody has compared the scores with real
 delays or incidents. A score ranks vessels for attention. It is not a probability.
 
 ## Score
 
-Backend scores every vessel with a position in the last 10 minutes, once a minute. Six components between 0 and 1 are
+Backend scores every vessel with a position in the last 10 minutes, once a minute. Seven components between 0 and 1 are
 multiplied by their weights and added up:
 
 `score = round(100 × sum of weight × component)`, halves up.
 
 | Component | Weight | Value from 0 to 1 |
 |---|---|---|
-| `congestion` | 0.25 | Severity of the queue at the destination. Without a voyage: at the port within 50 km where the vessel lies still |
-| `weather` | 0.20 | The higher of (waves in m - 2) / 4 and (wind in m/s - 12) / 13, within 300 km in the next 24 hours |
-| `chokepoint` | 0.20 | Highest severity of a chokepoint within 300 km of the vessel or its remaining route |
-| `speed_drop` | 0.15 | How far the speed is below the mean of the last 6 hours. See below |
-| `news` | 0.10 | Highest severity of news about a port or chokepoint within 300 km of the vessel or its remaining route |
-| `disaster` | 0.10 | Highest severity of a disaster within 300 km of the vessel or its remaining route |
+| `congestion` | 0.2125 | Severity of the queue at the destination. Without a voyage: at the port within 50 km where the vessel lies still |
+| `weather` | 0.17 | The higher of (waves in m - 2) / 4 and (wind in m/s - 12) / 13, within 300 km in the next 24 hours |
+| `chokepoint` | 0.17 | Highest severity of a chokepoint within 300 km of the vessel or its remaining route |
+| `speed_drop` | 0.1275 | How far the speed is below the mean of the last 6 hours. See below |
+| `news` | 0.085 | Highest severity of news about a port or chokepoint within 300 km of the vessel or its remaining route |
+| `disaster` | 0.085 | Highest severity of a disaster within 300 km of the vessel or its remaining route |
+| `predicted_delay` | 0.15 | Hours that the predicted arrival is later than the reported ETA, divided by 24. See [below](#predicted-arrival) |
 
 | Level | Score |
 |---|---|
@@ -31,7 +33,7 @@ multiplied by their weights and added up:
 - **Severity** of each signal: [DATA_SOURCES.md](DATA_SOURCES.md#risk-signals).
 - **Top reason:** a sentence about the component that adds the most points. When several are equal, the first in the table wins.
   Below 1 point it says "No risk factor found".
-- **No HIGH from one cause:** the heaviest component adds 25 points, so HIGH needs at least four components.
+- **No HIGH from one cause:** the heaviest component adds 21.25 points, so HIGH needs at least four components.
 
 **Speed drop.** It is `1 - speed / mean speed`, and becomes 1 from a drop of 50% for a vessel under way (`nav_status` 0) with a known
 destination. It is 0 at anchor, moored, within 20 nm of the destination, and when the mean is below 2 knots: slowing down is
@@ -44,6 +46,31 @@ Otherwise a straight line, which can cross land. What lies behind the vessel doe
 ships.
 
 **Simulated signals** count only for simulated vessels.
+
+## Predicted arrival
+
+`delay = predicted hours - hours to the ETA that the crew entered`. The hours come from one of two sources:
+
+| Source | When | Shown in the vessel panel |
+|---|---|---|
+| ETA model (LightGBM) | ml is up, the vessel is not moored, and its destination and remaining distance are known | The three inputs that moved the prediction most |
+| Remaining distance / mean speed of the last 6 hours, at least 1 knot | Otherwise, and always in backend's fallback | That it is only this estimate |
+
+- No delay is computed without a reported ETA, or when that ETA passed more than 24 hours ago: the crew most likely forgot to update it.
+- Moored vessels have no prediction.
+
+**The model in Git is trained on synthetic data.** `ml/training/make_synthetic.py` makes up 3,000 voyages on our shipping lanes and
+adds weather, queues, slow vessels and wrong ETAs. The noise is our own guess, and the model could learn exactly that guess. **Its errors
+are therefore not an accuracy for real ships, and nobody knows that accuracy.** The table with both baselines is in the `MODEL_CARD.md`
+of each model in `ml/models/eta_lgbm/`. The vessel panel says "Model trained on synthetic data". Not for navigation.
+
+- **Why synthetic:** training needs at least 300 arrivals with an earlier position, and there are none yet. Backend now keeps the features
+  of live vessels once an hour (`eta_sample`), with the port agent's ETA as it was at that moment. This needs `AIS_PROVIDER=digitraffic`.
+- **Train again:** see [ml/README.md](../ml/README.md). `--source auto` takes real arrivals as soon as there are 300.
+- **Test:** the last 20% of the arrival dates, used once after all choices. The settings were chosen with `GroupKFold` by vessel. No voyage is
+  in both parts.
+- **Reasons** are SHAP values: how far an input moved the prediction from the average of the training data. They are not causes.
+- `data_origin` of a score says where the vessel's data comes from. The origin of the model is separate: `eta_model_origin`.
 
 ## Unusual behaviour
 
@@ -72,17 +99,18 @@ backend's fallback, only the rules run.
 
 | `scorer` | Meaning |
 |---|---|
-| `RULE` | ml used the formula above |
+| `ML` | ml used the formula above, with the arrival from the ETA model |
+| `RULE` | ml used the formula above, without a prediction of the ETA model |
 | `RULE_FALLBACK` | ml did not answer, so backend used its copy of the formula |
-| `ML` | Reserved for a trained risk model. Not used yet |
 
-Predicted ETA and delay stay empty until a model for them exists.
+The score itself is always the weighted sum. No model was trained to predict risk.
 
 ## Changing it
 
 - **Weights in use:** `risk.weights` in the table `app_config`. Backend reads them for every run and sends them to ml. The change is
-  recorded in `audit_log`. There is no endpoint for it, because the API has no login. Weights that do not add up to 1 are refused,
-  and the defaults apply.
+  recorded in `audit_log`. There is no endpoint for it, because the API has no login. Weights that do not add up to 1, or do not name
+  all seven components, are refused, and the defaults apply. This includes weights that were changed by hand before `predicted_delay`
+  existed: add it to them.
 - **Default weights:** change this page, `contracts/test-vectors/rule_score.json`, `ml/app/services/rules.py` and `RiskWeights.java`
   together, add a changeset for `app_config`, and point `ml/tests/test_rules.py` at it. Tests fail when these differ.
 - **Rules:** `ml/app/services/rules.py` and `JavaRuleScorer.java` are two copies. Both test suites run the same cases from

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Ship Risk Radar Backend API
-  version: 0.4.0
+  version: 0.5.0
   description: |
     Endpoints for the web app. Anything marked `x-planned` is not built yet, and is refined in the phase that builds it.
     `ContractTest` in backend compares everything else with the running API.
@@ -11,7 +11,7 @@ info:
 servers:
   - url: http://localhost:8080
     description: Local development
-# No authentication yet: local demo only, the service binds to localhost.
+# No login yet: local demo only, the service binds to localhost. Only the admin endpoints need a token.
 security: []
 tags:
   - name: system
@@ -26,8 +26,50 @@ tags:
     description: Questions in plain language
   - name: stream
     description: Live updates
+  - name: admin
+    description: Needs the token `ADMIN_TOKEN` from `.env`. Without one, these endpoints are switched off.
 
 paths:
+  /api/v1/admin/models:
+    post:
+      tags: [admin]
+      operationId: registerModel
+      summary: Record a trained model
+      description: |
+        ml/training/train_eta.py can call it after training. Backend also records the ETA model that ml reports, so this
+        is not needed for the model in use. A recorded model never changes.
+      security:
+        - adminToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModelRegistration'
+      responses:
+        '201':
+          description: Recorded
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: The token is missing or wrong
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          description: Admin endpoints are switched off, because `ADMIN_TOKEN` is not set
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: This version is recorded already
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+
   /api/v1/system/ping:
     get:
       tags: [system]
@@ -479,6 +521,11 @@ paths:
                 $ref: '#/components/schemas/ProblemDetail'
 
 components:
+  securitySchemes:
+    adminToken:
+      type: http
+      scheme: bearer
+
   parameters:
     Mmsi:
       name: mmsi
@@ -576,6 +623,38 @@ components:
         dataOrigin:
           $ref: '#/components/schemas/DataOrigin'
 
+    ModelRegistration:
+      type: object
+      required: [version, kind, trainedAt, dataOrigin, metrics, featureList]
+      properties:
+        version:
+          type: string
+          pattern: '^[A-Za-z0-9._-]{1,100}$'
+          examples: [20261225-1600-abc1234]
+        kind:
+          type: string
+          pattern: '^[a-z0-9_]{1,50}$'
+          examples: [eta_lgbm]
+        trainedAt:
+          type: string
+          format: date-time
+        dataOrigin:
+          $ref: '#/components/schemas/DataOrigin'
+          description: Least-real origin in the training data. `LIVE_OTHER` is refused, because there is no provider column.
+        metrics:
+          type: object
+          additionalProperties: true
+        featureList:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            type: string
+            maxLength: 100
+        notes:
+          type: [string, 'null']
+          maxLength: 2000
+
     RiskScore:
       type: object
       description: ml's `ScoreResult` plus the scoring time and origin
@@ -587,6 +666,8 @@ components:
         - topReason
         - etaHours
         - delayHours
+        - etaReasons
+        - etaModelOrigin
         - anomalyFlag
         - anomalyReasons
         - modelVersion
@@ -610,8 +691,20 @@ components:
           type: string
         etaHours:
           type: [number, 'null']
+          description: Hours to arrival. From the ETA model when `scorer` is `ML`, otherwise from distance and mean speed
         delayHours:
           type: [number, 'null']
+          description: Hours after the reported ETA. Negative means early
+        etaReasons:
+          type: array
+          description: What moved the prediction of the ETA model most. Empty unless `scorer` is `ML`
+          items:
+            type: string
+        etaModelOrigin:
+          description: Origin of the data the ETA model was trained on. Null unless `scorer` is `ML`
+          oneOf:
+            - $ref: '#/components/schemas/DataOrigin'
+            - type: 'null'
         anomalyFlag:
           type: boolean
         anomalyReasons:
@@ -676,7 +769,7 @@ components:
             predictedEta:
               type: [string, 'null']
               format: date-time
-              description: Our own estimate for the current voyage. Null until scoring provides it
+              description: Our own estimate for the current voyage, from the latest score. `risk.scorer` says how it was made
 
     TrackFeature:
       type: object

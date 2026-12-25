@@ -29,17 +29,16 @@ def test_shared_anomaly_vectors(case: dict) -> None:
 
 
 def test_weights_are_the_same_everywhere() -> None:
-    """Changing a weight means changing the code, the vectors, the seed and docs/RISK_MODEL.md."""
+    """A weight is in the code, the vectors, the newest changeset and docs/RISK_MODEL.md."""
     weights = rules.DEFAULT_WEIGHTS.model_dump()
-    seed = (ROOT / "backend/src/main/resources/db/changelog/changes/0012-demo-seed.sql").read_text(
-        encoding="utf-8"
-    )
+    changes = ROOT / "backend/src/main/resources/db/changelog/changes"
+    seed = (changes / "0018-delay-weight.sql").read_text(encoding="utf-8")
     document = (ROOT / "docs/RISK_MODEL.md").read_text(encoding="utf-8")
     documented = re.findall(r"^\| `(\w+)` \| (0\.\d+) \|", document, re.MULTILINE)
 
     assert VECTORS["default_weights"] == weights
     assert VECTORS["model_version"] == rules.MODEL_VERSION
-    assert json.loads(re.search(r"'risk\.weights',\s*'(.*?)'", seed)[1]) == weights
+    assert json.loads(re.search(r"SET value = '(.*?)'", seed)[1]) == weights
     assert {name: float(value) for name, value in documented} == weights
 
 

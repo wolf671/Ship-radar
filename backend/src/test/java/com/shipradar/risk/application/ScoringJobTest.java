@@ -91,7 +91,8 @@ class ScoringJobTest {
         ml.stubFor(post(anyUrl()).willReturn(okJson("""
                 {"results": [{"mmsi": 111000333, "risk_score": 40, "risk_level": "MEDIUM",
                   "components": {"weather": 20, "chokepoint": 20}, "top_reason": "From ml", "eta_hours": null,
-                  "delay_hours": null, "anomaly_flag": false, "anomaly_reasons": [], "model_version": "rule-1",
+                  "delay_hours": null, "eta_reasons": [], "eta_model_origin": null, "anomaly_flag": false,
+                  "anomaly_reasons": [], "model_version": "rule-2",
                   "scorer": "RULE"}]}""")));
     }
 
@@ -111,7 +112,7 @@ class ScoringJobTest {
         job.run();
         assertThat(scores()).hasSize(3);
         assertThat(scores().subList(1, 3)).allSatisfy(score -> assertThat(score).isEqualTo(Map.of("scorer",
-                "RULE_FALLBACK", "risk_score", 40.0, "risk_level", "MEDIUM", "top_reason",
+                "RULE_FALLBACK", "risk_score", 34.0, "risk_level", "LOW", "top_reason",
                 "Rough weather: waves up to 6.5 m, wind up to 24 m/s", "data_origin", "SIMULATED")));
 
         startMl();
@@ -126,16 +127,42 @@ class ScoringJobTest {
     }
 
     @Test
+    void theVesselShowsTheArrivalPredictedByTheModel() throws Exception {
+        jdbc.sql("INSERT INTO voyage (mmsi, dest_locode, started_at, status, data_origin)"
+                + " VALUES (" + MMSI + ", 'LKCMB', now(), 'UNDERWAY', 'SIMULATED')").update();
+        ml.stubFor(post(anyUrl()).willReturn(okJson("""
+                {"results": [{"mmsi": 111000333, "risk_score": 40, "risk_level": "MEDIUM", "components": {},
+                  "top_reason": "Late", "eta_hours": 30.5, "delay_hours": 6.25,
+                  "eta_reasons": ["120 nm left to sail: 35.2 h shorter"], "eta_model_origin": "SYNTHETIC",
+                  "anomaly_flag": false, "anomaly_reasons": [], "model_version": "rule-2+v1", "scorer": "ML"}]}""")));
+
+        job.run();
+
+        mvc.perform(get("/api/v1/vessels/" + MMSI)).andExpect(jsonPath("$.predictedEta").isNotEmpty())
+                .andExpect(jsonPath("$.risk.scorer").value("ML"))
+                .andExpect(jsonPath("$.risk.modelVersion").value("rule-2+v1"))
+                .andExpect(jsonPath("$.risk.delayHours").value(6.25))
+                .andExpect(jsonPath("$.risk.etaModelOrigin").value("SYNTHETIC"))
+                .andExpect(jsonPath("$.risk.etaReasons[0]").value("120 nm left to sail: 35.2 h shorter"))
+                .andExpect(jsonPath("$.risk.dataOrigin").value("SIMULATED"));
+
+        jdbc.sql("UPDATE voyage SET status = 'ARRIVED' WHERE mmsi = " + MMSI).update();
+        mvc.perform(get("/api/v1/vessels/" + MMSI)).andExpect(jsonPath("$.predictedEta").isEmpty());
+    }
+
+    @Test
     void weightsComeFromTheConfigurationAndInvalidOnesAreIgnored() {
-        setWeights("{\"congestion\": 0, \"weather\": 1, \"chokepoint\": 0, \"speed_drop\": 0, \"news\": 0, \"disaster\": 0}");
+        setWeights("{\"congestion\": 0, \"weather\": 1, \"chokepoint\": 0, \"speed_drop\": 0, \"news\": 0, \"disaster\": 0, \"predicted_delay\": 0}");
         job.run();
         ml.verify(1, postRequestedFor(anyUrl())
                 .withRequestBody(matchingJsonPath("$.weights.weather", equalTo("1.0"))));
         assertThat(jdbc.sql("SELECT count(*) FROM audit_log WHERE table_name = 'app_config' AND operation = 'U'"
-                + " AND row_pk = 'risk.weights'").query(Integer.class).single()).isEqualTo(1);
+                + " AND row_pk = 'risk.weights' AND changed_at >= now()").query(Integer.class).single()).isEqualTo(1);
 
         for (String invalid : List.of("{}", "[]", "{\"weather\": 1}", "\"text\"",
-                "{\"congestion\": 1, \"weather\": 1, \"chokepoint\": 0, \"speed_drop\": 0, \"news\": 0, \"disaster\": 0}")) {
+                // The six weights before the predicted delay existed
+                "{\"congestion\": 0, \"weather\": 1, \"chokepoint\": 0, \"speed_drop\": 0, \"news\": 0, \"disaster\": 0}",
+                "{\"congestion\": 1, \"weather\": 1, \"chokepoint\": 0, \"speed_drop\": 0, \"news\": 0, \"disaster\": 0, \"predicted_delay\": 0}")) {
             setWeights(invalid);
             assertThat(store.weights()).as(invalid).isEqualTo(RiskWeights.DEFAULT);
         }

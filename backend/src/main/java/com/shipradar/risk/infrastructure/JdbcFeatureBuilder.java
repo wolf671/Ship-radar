@@ -15,7 +15,8 @@ import org.springframework.stereotype.Repository;
 /**
  * Builds the features of all active vessels with one query.
  *
- * <p>Simulated vessels cover {@code speedup} times the distance they report, so movement distances are divided by it.
+ * <p>Simulated vessels cover {@code speedup} times the distance they report, so distances are divided by it. That makes
+ * the time to the destination fit the ETA they report, which counts the faster movement.
  * Simulated signals count only for simulated vessels.
  */
 @Repository
@@ -89,14 +90,14 @@ class JdbcFeatureBuilder implements FeatureBuilder {
             ),
             -- Means of 5 minutes first, so that minutes with a report do not outweigh those without
             speed AS (
-                SELECT b.mmsi, avg(b.sog) AS sog_mean_6h,
+                SELECT b.mmsi, avg(b.sog) AS sog_mean_6h, stddev_pop(b.sog) AS sog_std_6h,
                        avg(b.sog) FILTER (WHERE b.bin > a.ts - interval '3 hours') AS sog_mean_3h
                 FROM (SELECT mmsi, date_bin('5 minutes', ts, 'epoch') AS bin, avg(sog) AS sog FROM minutes GROUP BY 1, 2) b
                 JOIN active a USING (mmsi) GROUP BY b.mmsi
             )
             SELECT a.*, extract(epoch FROM a.reported_eta - a.ts)::float8 / 3600 AS reported_eta_hours,
-                   (ST_Length(r.line) + r.metres_to_lane) / 1852 AS remaining_nm,
-                   speed.sog_mean_6h, speed.sog_mean_3h,
+                   (ST_Length(r.line) + r.metres_to_lane) / a.metres_per_nm AS remaining_nm,
+                   speed.sog_mean_6h, speed.sog_std_6h, speed.sog_mean_3h,
                    CASE WHEN speed.sog_mean_6h >= 2 THEN 1 - a.sog / speed.sog_mean_6h END AS sog_drop_ratio,
                    queue.severity AS congestion_idx, queue.related_locode AS congestion_locode, queue.vessels_waiting,
                    queue.vessels_usual, queue.data_origin AS congestion_origin,
@@ -143,7 +144,8 @@ class JdbcFeatureBuilder implements FeatureBuilder {
         VesselFeatures features = new VesselFeatures(rs.getInt("mmsi"), Rows.instant(rs, "ts"), rs.getDouble("lat"),
                 rs.getDouble("lon"), number(rs, "sog"), number(rs, "cog"), integer(rs, "nav_status"),
                 integer(rs, "ship_type"), number(rs, "length_m"), number(rs, "draught_m"), rs.getString("dest_locode"),
-                number(rs, "remaining_nm"), number(rs, "sog_mean_6h"), number(rs, "sog_drop_ratio"),
+                number(rs, "remaining_nm"), number(rs, "sog_mean_6h"), number(rs, "sog_std_6h"),
+                number(rs, "sog_drop_ratio"),
                 number(rs, "congestion_idx"), rs.getString("congestion_locode"), integer(rs, "vessels_waiting"),
                 number(rs, "vessels_usual"), number(rs, "wave_height_m"), number(rs, "wind_speed_ms"),
                 number(rs, "chokepoint_idx"), rs.getString("chokepoint_name"), number(rs, "news_idx"),

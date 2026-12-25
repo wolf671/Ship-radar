@@ -1,6 +1,7 @@
 package com.shipradar.risk.infrastructure;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
@@ -12,12 +13,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.stubbing.Scenario;
+import com.shipradar.common.domain.DataOrigin;
 import com.shipradar.risk.application.MlScorer.MlUnavailableException;
 import com.shipradar.risk.application.RiskProperties;
 import com.shipradar.risk.domain.RiskLevel;
 import com.shipradar.risk.domain.RiskWeights;
 import com.shipradar.risk.domain.Score;
 import com.shipradar.risk.domain.Scorer;
+import com.shipradar.risk.domain.TrainedModel;
 import com.shipradar.risk.domain.VesselFeatures;
 import com.shipradar.system.infrastructure.MlProperties;
 import java.net.URI;
@@ -40,12 +43,13 @@ import tools.jackson.databind.JsonNode;
 class MlScoringClientTest {
 
     private static final VesselFeatures VESSEL = new VesselFeatures(230679000, Instant.parse("2026-01-01T00:00:00Z"),
-            18.9, 72.8, 9.5, 90.0, 0, 70, 190.0, 10.5, "INNSA", 120.5, 10.0, 0.05, 0.4, "INNSA", 3, 2.0, 3.5, 12.5, 0.2,
+            18.9, 72.8, 9.5, 90.0, 0, 70, 190.0, 10.5, "INNSA", 120.5, 10.0, 0.3, 0.05, 0.4, "INNSA", 3, 2.0, 3.5, 12.5, 0.2,
             "Suez Canal", 0.1, 0.6, 12.0, 41.0, 15.0, 9.0, 27.0, 2.5, new VesselFeatures.Step(0.5, 3, 1, 0.01));
     private static final String RESULT = """
             {"mmsi": 230679000, "risk_score": 42, "risk_level": "MEDIUM", "components": {"weather": 42.0},
-             "top_reason": "Storm", "eta_hours": null, "delay_hours": null, "anomaly_flag": true,
-             "anomaly_reasons": ["Gap"], "model_version": "rule-1", "scorer": "RULE"}""";
+             "top_reason": "Storm", "eta_hours": 14.5, "delay_hours": 2.5,
+             "eta_reasons": ["120 nm left to sail: 35.2 h shorter"], "eta_model_origin": "SYNTHETIC", "anomaly_flag": true,
+             "anomaly_reasons": ["Gap"], "model_version": "rule-2+v1", "scorer": "ML"}""";
 
     private static WireMockServer ml;
     private Instant now = Instant.parse("2026-01-01T00:00:00Z");
@@ -89,8 +93,8 @@ class MlScoringClientTest {
         answer(RESULT);
 
         assertThat(client().score(List.of(VESSEL), RiskWeights.DEFAULT)).containsExactly(new Score(230679000, 42,
-                RiskLevel.MEDIUM, Map.of("weather", 42.0), "Storm", null, null, true, List.of("Gap"), "rule-1",
-                Scorer.RULE));
+                RiskLevel.MEDIUM, Map.of("weather", 42.0), "Storm", 14.5, 2.5, List.of("120 nm left to sail: 35.2 h shorter"),
+                DataOrigin.SYNTHETIC, true, List.of("Gap"), "rule-2+v1", Scorer.ML));
 
         JsonNode sent = MlScoringClient.JSON.readTree(ml.getAllServeEvents().getFirst().getRequest().getBodyAsString());
         Map<String, Map<String, Map<String, Map<String, Object>>>> contract =
@@ -104,6 +108,32 @@ class MlScoringClientTest {
                     .containsExactlyInAnyOrderElementsOf(properties.keySet());
         }
         assertThat(sent.path("items").path(0).path("ts").asString()).isEqualTo("2026-01-01T00:00:00Z");
+    }
+
+    @Test
+    void readsTheEtaModelInUse() {
+        ml.stubFor(get("/v1/model/info").willReturn(okJson("""
+                {"model_version": "rule-2+v1", "scorer": "ML", "anomaly_model": null,
+                 "eta_model": {"version": "v1", "trained_at": "2026-12-25T15:00:00Z", "data_origin": "SYNTHETIC",
+                   "train_window": ["2026-01-01", "2026-10-01"], "n_samples": 5, "features": ["sog"],
+                   "metrics_vs_baselines": {"all": {"model": {"n": 5, "mae": 1.5, "p90": 3}}}}}""")));
+
+        TrainedModel model = client().etaModel().orElseThrow();
+
+        assertThat(model).extracting(TrainedModel::version, TrainedModel::kind, TrainedModel::trainedAt,
+                TrainedModel::dataOrigin, TrainedModel::featureList).containsExactly("v1", "eta_lgbm",
+                        Instant.parse("2026-12-25T15:00:00Z"), DataOrigin.SYNTHETIC, List.of("sog"));
+        assertThat(model.metrics()).containsKey("all");
+    }
+
+    @Test
+    void hasNoEtaModelWithoutOneOrWithoutAnAnswer() {
+        ml.stubFor(get("/v1/model/info").willReturn(okJson("{\"eta_model\": null}")));
+        assertThat(client().etaModel()).isEmpty();
+        ml.stubFor(get("/v1/model/info").willReturn(status(500)));
+        assertThat(client().etaModel()).isEmpty();
+        ml.stubFor(get("/v1/model/info").willReturn(okJson("no json")));
+        assertThat(client().etaModel()).isEmpty();
     }
 
     @Test
@@ -144,7 +174,7 @@ class MlScoringClientTest {
             case "other vessel" -> "{\"results\": [" + RESULT.replace("230679000", "1") + "]}";
             case "level" -> "{\"results\": [" + RESULT.replace("MEDIUM", "HIGH") + "]}";
             case "range" -> "{\"results\": [" + RESULT.replace("42,", "420,") + "]}";
-            case "fallback" -> "{\"results\": [" + RESULT.replace("RULE", "RULE_FALLBACK") + "]}";
+            case "fallback" -> "{\"results\": [" + RESULT.replace("\"ML\"", "\"RULE_FALLBACK\"") + "]}";
             default -> body;
         };
         ml.stubFor(post(anyUrl()).willReturn(okJson(answer)));

@@ -17,6 +17,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.utility.DockerImageName;
 
 @DatabaseTest
 class MigrationTest {
@@ -44,13 +45,22 @@ class MigrationTest {
 
     @Test
     void everyChangesetRollsBackAndAppliesAgain() throws Exception {
-        inEmptyDatabase("rollback_test", (liquibase, db) -> {
+        // On its own server: a role cannot be dropped while it has rights in another database
+        try (PostgreSQLContainer server = new PostgreSQLContainer(
+                DockerImageName.parse("postgis/postgis:18-3.6").asCompatibleSubstituteFor("postgres"))) {
+            server.start();
+            rollBackAndApplyAgain(server);
+        }
+    }
+
+    private static void rollBackAndApplyAgain(PostgreSQLContainer server) throws Exception {
+        inEmptyDatabase(server, "rollback_test", (liquibase, db) -> {
             Contexts demo = new Contexts("default,demo");
             liquibase.update(demo, new LabelExpression());
             int applied = count(db, "databasechangelog");
 
-            liquibase.rollback(3, demo, new LabelExpression());
-            assertThat(tables(db)).doesNotContain("sea_route");
+            liquibase.rollback(7, demo, new LabelExpression());
+            assertThat(tables(db)).doesNotContain("sea_route", "eta_sample");
 
             liquibase.rollback(1, demo, new LabelExpression());
             // Fails when the key still contains the source
@@ -64,7 +74,7 @@ class MigrationTest {
             assertThat(count(db, "app_config")).isZero();
             assertThat(count(db, "vessel")).isEqualTo(12);
 
-            liquibase.rollback(applied - 6, demo, new LabelExpression());
+            liquibase.rollback(applied - 10, demo, new LabelExpression());
             assertThat(tables(db)).isEmpty();
 
             liquibase.update(demo, new LabelExpression());
@@ -74,9 +84,9 @@ class MigrationTest {
 
     @Test
     void demoDataIsLeftOutWithoutTheDemoContext() throws Exception {
-        inEmptyDatabase("no_demo_test", (liquibase, db) -> {
+        inEmptyDatabase(postgres, "no_demo_test", (liquibase, db) -> {
             liquibase.update(new Contexts("default"), new LabelExpression());
-            assertThat(tables(db)).hasSize(15);
+            assertThat(tables(db)).hasSize(16);
             assertThat(count(db, "port")).isZero();
             assertThat(count(db, "vessel")).isZero();
         });
@@ -94,10 +104,12 @@ class MigrationTest {
         void run(Liquibase liquibase, JdbcClient db) throws Exception;
     }
 
-    private void inEmptyDatabase(String name, Work work) throws Exception {
-        jdbc.sql("CREATE DATABASE " + name).update();
-        String url = postgres.getJdbcUrl().replaceFirst("/" + postgres.getDatabaseName() + "\\b", "/" + name);
-        try (Connection connection = DriverManager.getConnection(url, postgres.getUsername(), postgres.getPassword())) {
+    private static void inEmptyDatabase(PostgreSQLContainer server, String name, Work work) throws Exception {
+        try (Connection connection = server.createConnection("")) {
+            JdbcClient.create(new SingleConnectionDataSource(connection, true)).sql("CREATE DATABASE " + name).update();
+        }
+        String url = server.getJdbcUrl().replaceFirst("/" + server.getDatabaseName() + "\\b", "/" + name);
+        try (Connection connection = DriverManager.getConnection(url, server.getUsername(), server.getPassword())) {
             Liquibase liquibase = new Liquibase("db/changelog/db.changelog-master.yaml",
                     new ClassLoaderResourceAccessor(), new JdbcConnection(connection));
             work.run(liquibase, JdbcClient.create(new SingleConnectionDataSource(connection, true)));

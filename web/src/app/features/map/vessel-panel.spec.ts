@@ -24,6 +24,8 @@ const RISK: RiskScore = {
   topReason: 'Port is congested',
   etaHours: 20,
   delayHours: 6,
+  etaReasons: [],
+  etaModelOrigin: null,
   anomalyFlag: false,
   anomalyReasons: [],
   modelVersion: 'rule-1',
@@ -52,7 +54,7 @@ describe('VesselPanel', () => {
     expect(text()).toContain('SIMULATED');
     expect(text()).toContain('NHAVA SHEVA (INNSA)');
     expect(text()).toMatch(/Reported ETA\s*26 Dec, 06:30 UTC/);
-    expect(text()).toContain('Predicted ETA Not available yet');
+    expect(text()).toContain('Predicted ETA Not available');
     expect(text()).toContain('Not scored yet');
     expect(element().querySelector('app-risk-gauge')).toBeNull();
   });
@@ -88,6 +90,38 @@ describe('VesselPanel', () => {
     expect(text()).toContain('Scored by RULE_FALLBACK, model rule-1');
     const items = [...element().querySelectorAll('.anomalies li')].map((li) => li.textContent);
     expect(items).toEqual(anomalyReasons);
+  });
+
+  it('compares the predicted with the reported arrival and says why', () => {
+    const etaReasons = ['235 nm left to sail: 40.5 h shorter', '<b>x</b>'];
+    const risk: RiskScore = { ...RISK, scorer: 'ML', etaReasons, etaModelOrigin: 'SYNTHETIC' };
+    show({ ...DETAIL, risk, predictedEta: '2026-12-26T12:30:00Z' });
+    expect(text()).toMatch(/Reported ETA\s*26 Dec, 06:30 UTC/);
+    expect(text()).toMatch(/Predicted ETA\s*26 Dec, 12:30 UTC \(6 h later than reported\)/);
+    const items = [...element().querySelectorAll('.reasons li')].map((li) => li.textContent);
+    expect(items).toEqual(etaReasons);
+    expect(text()).toContain('Model trained on synthetic data');
+
+    show({ ...DETAIL, risk: { ...risk, etaModelOrigin: 'LIVE_DIGITRAFFIC' }, predictedEta: '2026-12-26T12:30:00Z' });
+    expect(text()).not.toContain('synthetic');
+    expect(text()).toContain('Model trained on LIVE_DIGITRAFFIC data');
+  });
+
+  it('says when the arrival is only an estimate from distance and speed', () => {
+    show({ ...DETAIL, risk: RISK, predictedEta: '2026-12-26T12:30:00Z' });
+    expect(text()).toContain('Remaining distance at the mean speed of the last 6 hours');
+    expect(element().querySelector('.reasons')).toBeNull();
+    show({ ...DETAIL, risk: RISK });
+    expect(text()).not.toContain('Why this prediction');
+  });
+
+  it.each([
+    [-3, '(3 h earlier than reported)'],
+    [0.4, '(as reported)'],
+    [100, '(4 days later than reported)'],
+  ])('puts a delay of %s hours into words', (delayHours, expected) => {
+    show({ ...DETAIL, risk: { ...RISK, delayHours }, predictedEta: '2026-12-26T12:30:00Z' });
+    expect(text()).toContain(expected);
   });
 
   it('prefers the live speed', () => {

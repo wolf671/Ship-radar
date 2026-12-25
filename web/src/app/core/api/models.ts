@@ -30,6 +30,10 @@ export interface RiskScore {
   topReason: string;
   etaHours: number | null;
   delayHours: number | null;
+  /** Empty unless the scorer is ML. */
+  etaReasons: string[];
+  /** What the arrival model was trained on. Null unless the scorer is ML. */
+  etaModelOrigin: DataOrigin | null;
   anomalyFlag: boolean;
   anomalyReasons: string[];
   modelVersion: string;

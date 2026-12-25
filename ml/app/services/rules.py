@@ -8,10 +8,16 @@ import math
 
 from app.models.scoring import RiskLevel, RuleScore, VesselFeatures, Weights
 
-MODEL_VERSION = "rule-1"
+MODEL_VERSION = "rule-2"
 ANOMALY_VERSION = "anomaly-rules-1"
 DEFAULT_WEIGHTS = Weights(
-    congestion=0.25, weather=0.20, chokepoint=0.20, speed_drop=0.15, news=0.10, disaster=0.10
+    congestion=0.2125,
+    weather=0.17,
+    chokepoint=0.17,
+    speed_drop=0.1275,
+    news=0.085,
+    disaster=0.085,
+    predicted_delay=0.15,
 )
 
 UNDER_WAY = 0
@@ -61,6 +67,21 @@ def disaster(v: VesselFeatures) -> float:
     return v.disaster_idx or 0.0
 
 
+def estimated_hours(v: VesselFeatures) -> float | None:
+    """The arrival without the ETA model: the remaining distance at the mean speed."""
+    if v.remaining_nm is None or v.sog_mean_6h is None or v.nav_status == MOORED:
+        return None
+    return v.remaining_nm / max(v.sog_mean_6h, 1)
+
+
+def delay(v: VesselFeatures, eta_hours: float | None) -> float | None:
+    """An ETA that passed more than a day ago was most likely never updated."""
+    reported = v.reported_eta_hours
+    if eta_hours is None or reported is None or reported < -24:
+        return None
+    return rounded(eta_hours - reported, 2)
+
+
 # The first of several equal components gives the reason
 COMPONENTS = {
     "congestion": congestion,
@@ -76,19 +97,28 @@ def level(score: float) -> RiskLevel:
     return "HIGH" if score >= 70 else "MEDIUM" if score >= 40 else "LOW"
 
 
-def score(v: VesselFeatures, weights: Weights = DEFAULT_WEIGHTS) -> RuleScore:
+def score(
+    v: VesselFeatures, weights: Weights = DEFAULT_WEIGHTS, predicted_hours: float | None = None
+) -> RuleScore:
+    """predicted_hours comes from the ETA model. Without it, distance and speed give an estimate."""
+    eta_hours = estimated_hours(v) if predicted_hours is None else predicted_hours
+    eta_hours = None if eta_hours is None else rounded(eta_hours, 2)
+    delay_hours = delay(v, eta_hours)
     points = {name: 100 * getattr(weights, name) * c(v) for name, c in COMPONENTS.items()}
+    points["predicted_delay"] = 100 * weights.predicted_delay * clamp((delay_hours or 0) / 24)
     total = int(rounded(min(sum(points.values()), 100.0)))
     top = max(points, key=points.__getitem__)
     return RuleScore(
         risk_score=total,
         risk_level=level(total),
         components={name: rounded(value, 2) for name, value in points.items()},
-        top_reason=reason(top, v) if points[top] >= 1 else "No risk factor found",
+        top_reason=reason(top, v, delay_hours) if points[top] >= 1 else "No risk factor found",
+        eta_hours=eta_hours,
+        delay_hours=delay_hours,
     )
 
 
-def reason(component: str, v: VesselFeatures) -> str:
+def reason(component: str, v: VesselFeatures, delay_hours: float | None) -> str:
     match component:
         case "congestion":
             return congestion_reason(v)
@@ -109,6 +139,9 @@ def reason(component: str, v: VesselFeatures) -> str:
             )
         case "news":
             return "Disruptive news about the route or destination"
+        case "predicted_delay":
+            late = rounded(delay_hours or 0)
+            return f"Predicted to arrive {late:.0f} hours after the reported ETA"
         case _:
             return "Disaster alert near the vessel or its route"
 

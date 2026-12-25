@@ -8,11 +8,12 @@ import java.util.Map;
 
 /**
  * The rules of ml, for when ml is down. ml/app/services/rules.py is the other copy: change both, together with
- * docs/RISK_MODEL.md and contracts/test-vectors/rule_score.json. The anomaly model exists only in ml.
+ * docs/RISK_MODEL.md and contracts/test-vectors/rule_score.json. The anomaly model and
+ * the ETA model exist only in ml.
  */
 public final class JavaRuleScorer {
 
-    static final String MODEL_VERSION = "rule-1";
+    static final String MODEL_VERSION = "rule-2";
 
     private static final int UNDER_WAY = 0;
     private static final int AT_ANCHOR = 1;
@@ -30,6 +31,9 @@ public final class JavaRuleScorer {
         points.put("speed_drop", 100 * weights.speedDrop() * speedDrop(v));
         points.put("news", 100 * weights.news() * orZero(v.newsIdx()));
         points.put("disaster", 100 * weights.disaster() * orZero(v.disasterIdx()));
+        Double etaHours = estimatedHours(v);
+        Double delayHours = delay(v, etaHours);
+        points.put("predicted_delay", 100 * weights.predictedDelay() * Math.clamp(orZero(delayHours) / 24, 0.0, 1.0));
 
         double total = 0;
         String top = "congestion";
@@ -40,11 +44,25 @@ public final class JavaRuleScorer {
             }
         }
         double score = rounded(Math.min(total, 100), 0);
-        String reason = points.get(top) >= 1 ? reason(top, v) : "No risk factor found";
+        String reason = points.get(top) >= 1 ? reason(top, v, delayHours) : "No risk factor found";
         points.replaceAll((name, value) -> rounded(value, 2));
         List<String> anomalies = anomalies(v);
-        return new Score(v.mmsi(), score, RiskLevel.of(score), points, reason, null, null, !anomalies.isEmpty(),
-                anomalies, MODEL_VERSION, Scorer.RULE_FALLBACK);
+        return new Score(v.mmsi(), score, RiskLevel.of(score), points, reason, etaHours, delayHours,
+                List.of(), null, !anomalies.isEmpty(), anomalies, MODEL_VERSION, Scorer.RULE_FALLBACK);
+    }
+
+    /** The arrival without the ETA model: the remaining distance at the mean speed. */
+    private static Double estimatedHours(VesselFeatures v) {
+        if (v.remainingNm() == null || v.sogMean6h() == null || is(v, MOORED)) {
+            return null;
+        }
+        return rounded(v.remainingNm() / Math.max(v.sogMean6h(), 1), 2);
+    }
+
+    /** An ETA that passed more than a day ago was most likely never updated. */
+    private static Double delay(VesselFeatures v, Double etaHours) {
+        Double reported = v.reportedEtaHours();
+        return etaHours == null || reported == null || reported < -24 ? null : rounded(etaHours - reported, 2);
     }
 
     private static double weather(VesselFeatures v) {
@@ -66,7 +84,7 @@ public final class JavaRuleScorer {
         return Math.clamp(v.sogDropRatio(), 0.0, 1.0);
     }
 
-    private static String reason(String component, VesselFeatures v) {
+    private static String reason(String component, VesselFeatures v, Double delayHours) {
         return switch (component) {
             case "congestion" -> congestionReason(v);
             case "weather" -> {
@@ -84,6 +102,8 @@ public final class JavaRuleScorer {
             case "speed_drop" -> "Speed dropped to %s knots, %s%% below the average of the last 6 hours"
                     .formatted(text(orZero(v.sog()), 1), text(100 * v.sogDropRatio(), 0));
             case "news" -> "Disruptive news about the route or destination";
+            case "predicted_delay" -> "Predicted to arrive %s hours after the reported ETA"
+                    .formatted(text(orZero(delayHours), 0));
             default -> "Disaster alert near the vessel or its route";
         };
     }

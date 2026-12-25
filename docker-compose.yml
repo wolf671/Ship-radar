@@ -1,6 +1,6 @@
 name: ship-risk-radar
 
-# Ports are published on 127.0.0.1 only: there is no authentication yet.
+# Ports are published on 127.0.0.1 only: only the admin endpoints need a token.
 services:
   db:
     image: ${DB_IMAGE:-postgis/postgis:18-3.6}
@@ -23,6 +23,8 @@ services:
 
   ml:
     build: ./ml
+    environment:
+      ETA_MODEL_VERSION: ${ETA_MODEL_VERSION:-}
     ports:
       - "127.0.0.1:${ML_PORT:-8000}:8000"
     healthcheck:
@@ -41,6 +43,8 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       ML_BASE_URL: http://ml:8000
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+      ML_READER_PASSWORD: ${ML_READER_PASSWORD:-}
       LIQUIBASE_CONTEXTS: ${LIQUIBASE_CONTEXTS:-default,demo}
       AIS_PROVIDER: ${AIS_PROVIDER:-simulator}
       DEMO_MODE: ${DEMO_MODE:-auto}

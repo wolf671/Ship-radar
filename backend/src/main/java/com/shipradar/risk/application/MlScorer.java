@@ -2,8 +2,10 @@ package com.shipradar.risk.application;
 
 import com.shipradar.risk.domain.RiskWeights;
 import com.shipradar.risk.domain.Score;
+import com.shipradar.risk.domain.TrainedModel;
 import com.shipradar.risk.domain.VesselFeatures;
 import java.util.List;
+import java.util.Optional;
 
 public interface MlScorer {
 
@@ -30,4 +32,7 @@ public interface MlScorer {
      * @return one score per vessel, in the same order
      */
     List<Score> score(List<VesselFeatures> vessels, RiskWeights weights) throws MlUnavailableException;
+
+    /** The ETA model that ml uses now. Empty without one, and when ml does not answer. */
+    Optional<TrainedModel> etaModel();
 }

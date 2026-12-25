@@ -1,17 +1,24 @@
 package com.shipradar.risk.infrastructure;
 
+import com.shipradar.common.domain.DataOrigin;
 import com.shipradar.risk.application.MlScorer;
 import com.shipradar.risk.application.RiskProperties;
 import com.shipradar.risk.domain.RiskLevel;
 import com.shipradar.risk.domain.RiskWeights;
 import com.shipradar.risk.domain.Score;
 import com.shipradar.risk.domain.Scorer;
+import com.shipradar.risk.domain.TrainedModel;
 import com.shipradar.risk.domain.VesselFeatures;
 import com.shipradar.system.infrastructure.MlProperties;
 import java.net.http.HttpClient;
+import java.time.Instant;
 import java.time.InstantSource;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.retry.RetryException;
 import org.springframework.core.retry.RetryPolicy;
@@ -21,6 +28,7 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.PropertyNamingStrategies;
@@ -30,6 +38,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 class MlScoringClient implements MlScorer {
 
+    private static final Logger log = LoggerFactory.getLogger(MlScoringClient.class);
     private static final int MAX_FAILURES = 3;
 
     /** Also separates digits, so that sogMean6h becomes sog_mean_6h. */
@@ -45,6 +54,13 @@ class MlScoringClient implements MlScorer {
     }
 
     private record Response(List<Score> results) {
+    }
+
+    private record ModelInfo(EtaModel etaModel) {
+    }
+
+    private record EtaModel(String version, Instant trainedAt, DataOrigin dataOrigin, List<String> features,
+            Map<String, Object> metricsVsBaselines) {
     }
 
     private final RestClient client;
@@ -75,6 +91,19 @@ class MlScoringClient implements MlScorer {
         } catch (RetryException e) {
             throw e.getCause() instanceof MlUnavailableException unavailable ? unavailable
                     : new MlUnavailableException("Unexpected error: " + e.getCause(), false);
+        }
+    }
+
+    @Override
+    public Optional<TrainedModel> etaModel() {
+        try {
+            byte[] answer = client.get().uri("/v1/model/info").retrieve().body(byte[].class);
+            EtaModel m = answer == null ? null : JSON.readValue(answer, ModelInfo.class).etaModel();
+            return Optional.ofNullable(m).map(model -> new TrainedModel(model.version(), "eta_lgbm", model.trainedAt(),
+                    model.dataOrigin(), model.metricsVsBaselines(), model.features(), "In use by ml"));
+        } catch (RestClientException | JacksonException e) {
+            log.debug("ml did not say which model it uses: {}", e.getMessage());
+            return Optional.empty();
         }
     }
 
@@ -114,7 +143,7 @@ class MlScoringClient implements MlScorer {
             Score s = scores.get(i);
             if (s == null || s.mmsi() != vessels.get(i).mmsi() || !(s.riskScore() >= 0 && s.riskScore() <= 100)
                     || s.riskLevel() != RiskLevel.of(s.riskScore()) || s.components() == null || s.topReason() == null
-                    || s.anomalyReasons() == null || s.modelVersion() == null || s.scorer() == null
+                    || s.anomalyReasons() == null || s.etaReasons() == null || s.modelVersion() == null || s.scorer() == null
                     || s.scorer() == Scorer.RULE_FALLBACK || (s.etaHours() != null && !(s.etaHours() >= 0))) {
                 throw new IllegalArgumentException("Invalid result");
             }

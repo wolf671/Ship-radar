@@ -45,6 +45,12 @@ class RiskScoreEntity {
 
     Double delayHours;
 
+    @JdbcTypeCode(SqlTypes.JSON)
+    List<String> etaReasons = List.of();
+
+    @Enumerated(EnumType.STRING)
+    DataOrigin etaModelOrigin;
+
     Boolean anomalyFlag;
 
     @JdbcTypeCode(SqlTypes.JSON)

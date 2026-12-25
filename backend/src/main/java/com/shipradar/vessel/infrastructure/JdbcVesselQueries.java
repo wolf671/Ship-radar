@@ -79,9 +79,10 @@ class JdbcVesselQueries implements VesselQueries {
     @Override
     public Optional<VesselDetail> detail(int mmsi) {
         return jdbc.sql("""
-                SELECT l.*, y.dest_locode, y.predicted_eta
+                SELECT l.*, y.dest_locode,
+                       CASE WHEN y.dest_locode IS NOT NULL THEN l.scored_at + l.eta_hours * interval '1 hour' END AS predicted_eta
                 FROM v_vessel_latest l LEFT JOIN LATERAL (
-                    SELECT dest_locode, predicted_eta FROM voyage
+                    SELECT dest_locode FROM voyage
                     WHERE mmsi = l.mmsi AND status = 'UNDERWAY' ORDER BY started_at DESC NULLS LAST LIMIT 1) y ON true
                 WHERE l.mmsi = :mmsi
                 """).param("mmsi", mmsi)
@@ -136,6 +137,7 @@ class JdbcVesselQueries implements VesselQueries {
                 Rows.enumValue(rs, "risk_level", RiskLevel.class),
                 json.readValue(rs.getString("components"), COMPONENTS), rs.getString("top_reason"),
                 rs.getObject("eta_hours", Double.class), rs.getObject("delay_hours", Double.class),
+                json.readValue(rs.getString("eta_reasons"), REASONS), Rows.origin(rs, "eta_model_origin"),
                 rs.getBoolean("anomaly_flag"), json.readValue(rs.getString("anomaly_reasons"), REASONS),
                 rs.getString("model_version"), Rows.enumValue(rs, "scorer", Scorer.class),
                 Rows.origin(rs, "risk_origin"));

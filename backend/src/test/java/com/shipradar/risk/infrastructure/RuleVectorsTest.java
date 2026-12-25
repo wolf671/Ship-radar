@@ -62,9 +62,17 @@ class RuleVectorsTest {
         assertThat(score.components()).isEqualTo(
                 JSON.convertValue(expected.path("components"), new TypeReference<Map<String, Double>>() {
                 }));
+        assertThat(score.etaHours()).isEqualTo(number(expected.path("eta_hours")));
+        assertThat(score.delayHours()).isEqualTo(number(expected.path("delay_hours")));
+        assertThat(score.etaReasons()).isEmpty();
+        assertThat(score.etaModelOrigin()).isNull();
         assertThat(score.scorer()).isEqualTo(Scorer.RULE_FALLBACK);
         assertThat(score.modelVersion()).isEqualTo(VECTORS.path("model_version").asString());
         assertThat(score.mmsi()).isEqualTo(7);
+    }
+
+    private static Double number(JsonNode value) {
+        return value.isNull() ? null : value.asDouble();
     }
 
     @ParameterizedTest(name = "{0}")

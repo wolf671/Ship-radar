@@ -25,7 +25,8 @@ class JdbcRiskStore implements RiskStore {
 
     private static final Logger log = LoggerFactory.getLogger(JdbcRiskStore.class);
     private static final Set<String> COMPONENTS =
-            Set.of("congestion", "weather", "chokepoint", "speed_drop", "news", "disaster");
+            Set.of("congestion", "weather", "chokepoint",
+            "speed_drop", "news", "disaster", "predicted_delay");
 
     private final JdbcTemplate jdbc;
     private final JsonMapper json;
@@ -49,7 +50,7 @@ class JdbcRiskStore implements RiskStore {
                 throw new IllegalArgumentException("Expected exactly " + COMPONENTS);
             }
             return new RiskWeights(w.get("congestion"), w.get("weather"), w.get("chokepoint"), w.get("speed_drop"),
-                    w.get("news"), w.get("disaster"));
+                    w.get("news"), w.get("disaster"), w.get("predicted_delay"));
         } catch (JacksonException | IllegalArgumentException e) {
             log.error("risk.weights in app_config is invalid, using the default weights: {}", e.getMessage());
             return RiskWeights.DEFAULT;
@@ -62,12 +63,15 @@ class JdbcRiskStore implements RiskStore {
         OffsetDateTime at = scoredAt.atOffset(ZoneOffset.UTC);
         jdbc.batchUpdate("""
                 INSERT INTO risk_score (mmsi, scored_at, risk_score, risk_level, components, top_reason, eta_hours,
-                                        delay_hours, anomaly_flag, anomaly_reasons, scorer, model_version, data_origin)
-                VALUES (?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?::jsonb, ?, ?, ?)
+                                        delay_hours, eta_reasons, eta_model_origin, anomaly_flag, anomaly_reasons, scorer,
+                                        model_version, data_origin)
+                VALUES (?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?::jsonb, ?, ?, ?::jsonb, ?, ?, ?)
                 """, scores, 500, (statement, item) -> {
                     Score s = item.score();
                     Object[] values = {s.mmsi(), at, s.riskScore(), s.riskLevel().name(),
                         json.writeValueAsString(s.components()), s.topReason(), s.etaHours(), s.delayHours(),
+                        json.writeValueAsString(s.etaReasons()),
+                        s.etaModelOrigin() == null ? null : s.etaModelOrigin().name(),
                         s.anomalyFlag(), json.writeValueAsString(s.anomalyReasons()), s.scorer().name(),
                         s.modelVersion(), item.origin().name()};
                     for (int i = 0; i < values.length; i++) {

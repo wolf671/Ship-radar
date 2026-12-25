@@ -32,6 +32,12 @@ Checked against the live service on 2026-12-25. Docs: [marine traffic](https://w
 - **Limits:** 60 REST requests per minute and address without the user header, more with it, then HTTP 429. 5 MQTT requests
   per minute. We wait at least 15 seconds between connection attempts, and up to 5 minutes after repeated failures.
 - **Port calls v1** will be removed after 2027-07-01. `/api/port-call/v2/visits` is the pilot successor.
+- **History of port calls:** v1 accepts date filters (`from`, `to`, `ataFrom`, `ataTo`, `etaFrom`, `etaTo` and more, also `mmsi`, `imo` and
+  `locode`) and answered back to June 2023. It returns at most 1,000 calls, and only the last 24 hours without a filter. v2 has
+  `fromDateTime` and `toDateTime`. **AIS has no history:** it returns only the newest position. Old port calls can therefore not be used to
+  train an ETA model.
+- **ATA equal to ETA:** 194 of 546 calls from 14 to 21 December 2026 have exactly the same time for both, so somebody may have typed in the
+  estimate. Training reports these arrivals separately, and ferries too: 390 of the calls were ships with more than 5 calls that week.
 - **Names of ship masters** in port calls are removed before storing.
 - **Anomaly model** in `ml/models/anomaly`: trained on 45 minutes of recorded positions. Only the model is in Git, not the recording.
 - **Volume:** about 28 positions per second, which is about 1.3 GB for the 48 hours we keep.

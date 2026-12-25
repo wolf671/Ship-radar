@@ -38,6 +38,9 @@ shipradar:
   ml:
     base-url: ${ML_BASE_URL:http://localhost:8000}
     health-timeout: 2s
+  admin:
+    token: ${ADMIN_TOKEN:}
+    ml-reader-password: ${ML_READER_PASSWORD:}
   risk:
     enabled: true
     connect-timeout: 1s

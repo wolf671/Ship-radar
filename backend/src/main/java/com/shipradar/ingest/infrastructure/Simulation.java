@@ -38,6 +38,9 @@ final class Simulation {
     private static final double FAST_HOURS = 0.5;
     private static final double HALF_CYCLE_HOURS = 1;
 
+    /** Time the slow vessel lost before. Its crew never updated the ETA, so it shows a clear delay. */
+    private static final double LOST_HOURS = 8;
+
     enum Behaviour {
         SAIL, AIS_GAP, SLOW_DOWN, QUEUE
     }
@@ -144,9 +147,10 @@ final class Simulation {
         double section = speedup * (FAST_HOURS * knots + (HALF_CYCLE_HOURS - FAST_HOURS) * SLOW_KNOTS);
         double strait = route.line().closestTo(BAB_EL_MANDEB[0], BAB_EL_MANDEB[1]);
         SeaRoute.Place place = route.line().at(strait - section + done);
+        double plannedHours = (route.line().length() - strait + section) / (knots * speedup) - LOST_HOURS;
         return new State(place.lat(), place.lon(), slow ? SLOW_KNOTS : knots,
                 outward ? place.bearing() : opposite(place.bearing()), 0, route.destination(),
-                at.truncatedTo(ChronoUnit.DAYS).plus(2, ChronoUnit.DAYS));
+                minute(at.plusMillis((long) ((plannedHours - inCycle) * 3_600_000))));
     }
 
     /** At anchor off Nhava Sheva, a little apart from each other. The ETA has passed. */

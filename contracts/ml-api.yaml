@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Ship Risk Radar ML API
-  version: 0.2.0
+  version: 0.3.0
   description: |
     Stateless scoring service. Called only by backend. It has no database access and keeps nothing between requests.
 
@@ -282,7 +282,7 @@ components:
       type: object
       description: Weight of each component. They must add up to 1.
       additionalProperties: false
-      required: [congestion, weather, chokepoint, speed_drop, news, disaster]
+      required: [congestion, weather, chokepoint, speed_drop, news, disaster, predicted_delay]
       properties:
         congestion:
           $ref: '#/components/schemas/Weight'
@@ -296,6 +296,8 @@ components:
           $ref: '#/components/schemas/Weight'
         disaster:
           $ref: '#/components/schemas/Weight'
+        predicted_delay:
+          $ref: '#/components/schemas/Weight'
 
     Weight:
       type: number
@@ -306,7 +308,8 @@ components:
       type: string
       enum: [RULE, ML, RULE_FALLBACK]
       description: |
-        `ML`: a trained model. `RULE`: ml's rules, used when no trained model is loaded. `RULE_FALLBACK`: backend's local
+        `ML`: the rules, with an arrival time from the trained ETA model. `RULE`: ml's rules alone, for vessels without a
+        predicted arrival or when no ETA model is loaded. `RULE_FALLBACK`: backend's local
         rules, used when ml is unavailable. This service never returns `RULE_FALLBACK`; only backend assigns it.
 
     VesselFeatures:
@@ -362,11 +365,17 @@ components:
         remaining_nm:
           type: [number, 'null']
           minimum: 0
-          description: Remaining distance to the destination in nautical miles
+          description: |
+            Remaining distance to the destination in nautical miles. For simulated vessels backend divides it by the
+            simulator's speedup, so that it fits the speed they report.
         sog_mean_6h:
           type: [number, 'null']
           minimum: 0
           description: Mean speed over the last 6 hours in knots
+        sog_std_6h:
+          type: [number, 'null']
+          minimum: 0
+          description: Standard deviation of the speed over the last 6 hours, from means of 5 minutes
         sog_drop_ratio:
           type: [number, 'null']
           description: |
@@ -465,6 +474,8 @@ components:
         - top_reason
         - eta_hours
         - delay_hours
+        - eta_reasons
+        - eta_model_origin
         - anomaly_flag
         - anomaly_reasons
         - model_version
@@ -494,10 +505,29 @@ components:
         eta_hours:
           type: [number, 'null']
           minimum: 0
-          description: Predicted hours to arrival, null without a destination. Always null until the ETA model exists.
+          description: |
+            Predicted hours to arrival, null for moored vessels and without a destination. From the ETA model when
+            `scorer` is `ML`, otherwise `remaining_nm` / max(`sog_mean_6h`, 1).
         delay_hours:
           type: [number, 'null']
-          description: eta_hours - reported_eta_hours. Negative means early.
+          description: |
+            eta_hours - reported_eta_hours. Negative means early. Null without a reported ETA, or when it passed more than
+            24 hours ago.
+        eta_reasons:
+          type: array
+          description: |
+            What moved the prediction most away from the average of the training data, from the SHAP values
+            of the ETA model. Empty unless `scorer` is `ML`.
+          maxItems: 3
+          items:
+            type: string
+          examples:
+            - ['120 nm left to sail: 35.2 h shorter', 'Waves up to 6.5 m: 2.1 h longer']
+        eta_model_origin:
+          oneOf:
+            - $ref: '#/components/schemas/DataOrigin'
+            - type: 'null'
+          description: Origin of the training data of the ETA model. Null unless `scorer` is `ML`.
         anomaly_flag:
           type: boolean
         anomaly_reasons:
@@ -506,7 +536,8 @@ components:
             type: string
         model_version:
           type: string
-          examples: [rule-1]
+          description: Version of the rules, followed by that of the ETA model when `scorer` is `ML`
+          examples: [rule-2+20261225-1600-abc1234]
         scorer:
           $ref: '#/components/schemas/Scorer'
 
@@ -642,11 +673,11 @@ components:
           const: ok
         model_loaded:
           type: boolean
-          description: Whether a trained model is loaded. So far that can only be the anomaly model.
+          description: Whether the ETA model, the anomaly model or both are loaded
 
     ModelInfo:
       type: object
-      required: [model_version, scorer, trained_at, training_data_origins, features, metrics, weights, anomaly_model]
+      required: [model_version, scorer, trained_at, training_data_origins, features, metrics, weights, eta_model, anomaly_model]
       properties:
         model_version:
           type: string
@@ -672,11 +703,66 @@ components:
         weights:
           $ref: '#/components/schemas/Weights'
           description: The default weights
+        eta_model:
+          oneOf:
+            - $ref: '#/components/schemas/EtaModel'
+            - type: 'null'
+          description: Null when arrival times are only estimated from distance and speed
         anomaly_model:
           oneOf:
             - $ref: '#/components/schemas/AnomalyModel'
             - type: 'null'
           description: Null when only the rules are used
+
+    EtaModel:
+      type: object
+      description: The metadata.json of the model. The fields above it repeat the version, origin and features.
+      required:
+        - version
+        - trained_at
+        - data_origin
+        - train_window
+        - n_samples
+        - features
+        - metrics_vs_baselines
+        - lightgbm_version
+      properties:
+        version:
+          type: string
+          examples: [20261225-1600-abc1234]
+        trained_at:
+          type: string
+          format: date-time
+        data_origin:
+          $ref: '#/components/schemas/DataOrigin'
+        train_window:
+          type: array
+          description: First and last arrival in the training data
+          minItems: 2
+          maxItems: 2
+          items:
+            type: string
+            format: date
+        n_samples:
+          type: integer
+          minimum: 1
+        features:
+          type: array
+          items:
+            type: string
+        metrics_vs_baselines:
+          type: object
+          description: |
+            Errors in hours on the test arrivals: group of samples, then predictor (`model`, `distance_speed`,
+            `reported_eta`, `agent_eta`), then `n`, `mae` and `p90`.
+          additionalProperties:
+            type: object
+            additionalProperties:
+              type: object
+              additionalProperties:
+                type: number
+        lightgbm_version:
+          type: string
 
     AnomalyModel:
       type: object

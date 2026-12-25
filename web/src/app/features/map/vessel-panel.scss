@@ -67,7 +67,8 @@ h3 {
   text-align: right;
 }
 
-.anomalies {
+.anomalies,
+.reasons {
   font: var(--mat-sys-body-small);
   margin: 0 0 8px;
   padding-left: 20px;
@@ -90,8 +91,24 @@ dd {
   overflow-wrap: anywhere;
 }
 
+.delay {
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.why {
+  margin-bottom: 16px;
+}
+
 .note {
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-body-small);
   margin: 0;
+}
+
+.warning {
+  background: var(--mat-sys-tertiary-container);
+  border-radius: 4px;
+  color: var(--mat-sys-on-tertiary-container);
+  padding: 4px 8px;
 }

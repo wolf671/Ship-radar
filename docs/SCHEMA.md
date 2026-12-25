@@ -112,6 +112,23 @@ Constraints:
 
 Triggers: `trg_data_source_status_updated_at` (fn_set_updated_at)
 
+## eta_sample
+
+Hourly features of live vessels under way to a known port, for training the ETA model.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `mmsi` | integer | no |  |  |
+| `sampled_at` | timestamp with time zone | no |  |  |
+| `dest_locode` | text | no |  |  |
+| `features` | jsonb | no |  | VesselFeatures of contracts/ml-api.yaml, as ml would have received them |
+| `agent_eta` | timestamp with time zone | yes |  | ETA of the open port call at that moment. port_call only keeps the newest one |
+| `data_origin` | text | no |  |  |
+
+Constraints:
+- `PRIMARY KEY (mmsi, sampled_at)`
+- `CHECK ((data_origin = ANY (ARRAY['LIVE_DIGITRAFFIC'::text, 'REPLAY'::text, 'SIMULATED'::text, 'SYNTHETIC'::text, 'PAID_TRIAL'::text])))`
+
 ## model_registry
 
 Trained models.
@@ -244,12 +261,15 @@ Score history: insert only, the newest row per vessel is the current score.
 | `scorer` | text | no |  |  |
 | `model_version` | text | no |  |  |
 | `data_origin` | text | no |  |  |
+| `eta_reasons` | jsonb | no | `'[]'::jsonb` | Sentences from the SHAP values. Empty unless scorer is ML |
+| `eta_model_origin` | text | yes |  | Origin of the training data of the ETA model. Null unless scorer is ML |
 
 Constraints:
 - `PRIMARY KEY (id)`
 - `FOREIGN KEY (mmsi) REFERENCES vessel(mmsi)`
 - `CHECK ((data_origin = ANY (ARRAY['LIVE_DIGITRAFFIC'::text, 'REPLAY'::text, 'SIMULATED'::text, 'SYNTHETIC'::text, 'PAID_TRIAL'::text])))`
 - `CHECK ((eta_hours >= (0)::double precision))`
+- `CHECK ((eta_model_origin = ANY (ARRAY['LIVE_DIGITRAFFIC'::text, 'REPLAY'::text, 'SIMULATED'::text, 'SYNTHETIC'::text, 'PAID_TRIAL'::text])))`
 - `CHECK ((risk_level = ANY (ARRAY['LOW'::text, 'MEDIUM'::text, 'HIGH'::text])))`
 - `CHECK (((risk_score >= (0)::double precision) AND (risk_score <= (100)::double precision)))`
 - `CHECK ((scorer = ANY (ARRAY['RULE'::text, 'ML'::text, 'RULE_FALLBACK'::text])))`
@@ -358,6 +378,8 @@ Every vessel with its latest position and score. Both are null when older than 2
 | `scorer` | text | yes |  |  |
 | `model_version` | text | yes |  |  |
 | `risk_origin` | text | yes |  |  |
+| `eta_reasons` | jsonb | yes |  |  |
+| `eta_model_origin` | text | yes |  |  |
 
 ## vessel
 
@@ -462,4 +484,4 @@ Triggers: `trg_voyage_audit` (fn_audit), `trg_voyage_updated_at` (fn_set_updated
 ## Roles
 
 - `app_readonly`: no login yet, statement_timeout=5s, default_transaction_read_only=on
-- `ml_reader`: no login yet
+- `ml_reader`: no login yet, default_transaction_read_only=on, statement_timeout=60s

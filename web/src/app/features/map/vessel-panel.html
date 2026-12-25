@@ -51,7 +51,14 @@
     <dd>{{ v.reportedEta ? (v.reportedEta | date: 'd MMM, HH:mm' : 'UTC') + ' UTC' : '–' }}</dd>
     <dt>Predicted ETA</dt>
     <dd>
-      {{ v.predictedEta ? (v.predictedEta | date: 'd MMM, HH:mm' : 'UTC') + ' UTC' : 'Not available yet' }}
+      @if (v.predictedEta) {
+        {{ v.predictedEta | date: 'd MMM, HH:mm' : 'UTC' }} UTC
+        @if (delay()) {
+          <strong class="delay">({{ delay() }})</strong>
+        }
+      } @else {
+        Not available
+      }
     </dd>
     <dt>Speed</dt>
     <dd>{{ (live() ? live()?.sog : v.position?.sog) | knots }}</dd>
@@ -62,6 +69,28 @@
       <dd>{{ v.position ? (v.position.ts | relativeTime) : 'More than 24 hours ago' }}</dd>
     }
   </dl>
+  @if (v.predictedEta && v.risk; as risk) {
+    <section class="why" aria-labelledby="why">
+      <h3 id="why">Why this prediction</h3>
+      @if (risk.etaReasons.length) {
+        <p class="note">Compared with an average voyage:</p>
+        <ul class="reasons">
+          @for (reason of risk.etaReasons; track $index) {
+            <li>{{ reason }}</li>
+          }
+        </ul>
+        @if (risk.etaModelOrigin === 'SYNTHETIC') {
+          <p class="note warning">
+            Model trained on synthetic data. Nobody knows how accurate it is for real voyages. Not for navigation.
+          </p>
+        } @else {
+          <p class="note">Model trained on {{ risk.etaModelOrigin }} data. Not for navigation.</p>
+        }
+      } @else {
+        <p class="note">Remaining distance at the mean speed of the last 6 hours. Not for navigation.</p>
+      }
+    </section>
+  }
   <p class="note">The blue line is the track of the last 6 hours.</p>
 } @else if (failed()) {
   <app-empty-state title="Vessel not available">It may no longer be tracked.</app-empty-state>

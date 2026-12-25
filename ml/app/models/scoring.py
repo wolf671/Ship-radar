@@ -1,5 +1,6 @@
 """Requests and responses of the scoring endpoints. They match contracts/ml-api.yaml."""
 
+from datetime import date
 from typing import Annotated, Literal, Self
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
@@ -40,6 +41,7 @@ class VesselFeatures(BaseModel):
     dest_locode: Locode = None
     remaining_nm: NotNegative = None
     sog_mean_6h: NotNegative = None
+    sog_std_6h: NotNegative = None
     sog_drop_ratio: float | None = None
     congestion_idx: Index = None
     congestion_locode: Locode = None
@@ -71,6 +73,7 @@ class Weights(BaseModel):
     speed_drop: Weight
     news: Weight
     disaster: Weight
+    predicted_delay: Weight
 
     @model_validator(mode="after")
     def add_up_to_one(self) -> Self:
@@ -99,14 +102,16 @@ class RuleScore(BaseModel):
     risk_level: RiskLevel
     components: dict[str, float]
     top_reason: str
+    eta_hours: float | None
+    delay_hours: float | None
 
 
 class ScoreResult(RuleScore):
     model_config = ConfigDict(protected_namespaces=())
 
     mmsi: int
-    eta_hours: float | None = None
-    delay_hours: float | None = None
+    eta_reasons: list[str]
+    eta_model_origin: DataOrigin | None
     anomaly_flag: bool
     anomaly_reasons: list[str]
     model_version: str
@@ -138,6 +143,25 @@ class AnomalyModelInfo(BaseModel):
     metrics: dict[str, float]
 
 
+class PredictorError(BaseModel):
+    n: int
+    mae: float
+    p90: float
+
+
+class EtaModelInfo(BaseModel):
+    """The part of metadata.json that others may see."""
+
+    version: str
+    trained_at: AwareDatetime
+    data_origin: DataOrigin
+    train_window: tuple[date, date]
+    n_samples: int
+    features: list[str]
+    metrics_vs_baselines: dict[str, dict[str, PredictorError]]
+    lightgbm_version: str
+
+
 class ModelInfo(BaseModel):
     model_config = ConfigDict(protected_namespaces=())
 
@@ -148,4 +172,5 @@ class ModelInfo(BaseModel):
     features: list[str]
     metrics: dict[str, float]
     weights: Weights
+    eta_model: EtaModelInfo | None
     anomaly_model: AnomalyModelInfo | None

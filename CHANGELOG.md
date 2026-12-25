@@ -5,6 +5,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Phase 8: predicted arrival. A LightGBM model, trained on synthetic voyages, predicts the hours to arrival and names the three inputs that
+  moved the prediction most. The vessel panel compares it with the reported ETA.
+- `ml/training/train_eta.py`, which compares the model with two baselines and writes a model card.
+- `POST /api/v1/admin/models`, protected by `ADMIN_TOKEN` and off without it. Backend records the model that ml uses by itself.
+- Hourly training data of live vessels (`eta_sample`), readable by `ml_reader`. Settings `ADMIN_TOKEN`, `ML_READER_PASSWORD` and
+  `ETA_MODEL_VERSION`.
 - Phase 7: risk scores. ml scores with weighted rules and finds unusual behaviour (`/v1/score/batch`, `/v1/anomaly/batch`,
   `/v1/model/info`). Backend scores every active vessel once a minute and uses the same rules itself when ml is down.
 - The vessel panel shows what adds to the score, unusual behaviour and who scored it. "Highest risk" shows the scorer.
@@ -38,6 +44,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `LIVE_OTHER` data origin for live data from providers other than Digitraffic.
 
 ### Changed
+- Risk scores have a seventh component, `predicted_delay` (0.15). The other weights shrink to 85%. Weights in `app_config` that were changed by
+  hand stay as they are, but are ignored until they name all seven components.
+- Scores have `etaHours` and `delayHours`, also without the model: then from distance and mean speed.
 - ml contract: up to 1,000 vessels per request, optional weights, movement data and the anomaly model.
 - The simulator starts with 6 hours of history, and its slow vessel changes speed every hour.
 - `port_congestion_daily` has one row per port, day and source, and `/ports/{locode}/congestion` returns them all.

@@ -33,6 +33,8 @@ class RiskScoreRepositoryTest {
         score.riskLevel = RiskLevel.MEDIUM;
         score.components = Map.of("weather", 22.5, "congestion", 20.0);
         score.topReason = "High waves on the route";
+        score.etaReasons = List.of("120 nm left to sail: 35.2 h shorter");
+        score.etaModelOrigin = DataOrigin.SYNTHETIC;
         score.anomalyFlag = true;
         score.anomalyReasons = List.of("Sudden stop");
         score.scorer = Scorer.RULE;

@@ -18,9 +18,10 @@ const PART_NAMES: Record<string, string> = {
   speed_drop: 'Speed drop',
   news: 'News',
   disaster: 'Disasters',
+  predicted_delay: 'Predicted delay',
 };
 /** Points that fill a bar: what the heaviest component can add with the default weights. */
-const FULL_BAR = 25;
+const FULL_BAR = 21.25;
 
 @Component({
   selector: 'app-vessel-panel',
@@ -46,6 +47,16 @@ export class VesselPanel {
   readonly live = input<LiveVessel>();
   readonly failed = input(false);
   readonly closed = output<void>();
+
+  /** "6 h later", "2 days earlier", or null when it is not known. */
+  protected readonly delay = computed(() => {
+    const hours = this.vessel()?.risk?.delayHours ?? null;
+    if (hours === null) return null;
+    const size = Math.abs(hours);
+    if (size < 0.5) return 'as reported';
+    const text = size < 48 ? `${Math.round(size)} h` : `${Math.round(size / 24)} days`;
+    return `${text} ${hours > 0 ? 'later' : 'earlier'} than reported`;
+  });
 
   protected readonly parts = computed(() => {
     const parts = Object.entries(this.vessel()?.risk?.components ?? {});

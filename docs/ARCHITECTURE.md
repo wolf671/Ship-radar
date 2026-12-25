@@ -184,18 +184,29 @@ ml is an enhancement, never a requirement: the map, the stream and the scores ke
 
 | `scorer` | Set by | Meaning |
 |---|---|---|
-| `ML` | ml | A trained model produced the score |
-| `RULE` | ml | ml is healthy but has no trained model loaded, so it used its rules |
+| `ML` | ml | The rules, with the arrival predicted by the ETA model |
+| `RULE` | ml | The rules, without a prediction: no model is loaded, or the vessel is moored or has no known destination |
 | `RULE_FALLBACK` | backend | ml timed out, failed or returned an invalid body, so backend used its local rules |
 
 - Calls to ml have 1 second to connect and 3 to answer, and one retry after a timeout or a server error. After 3 failures in a row
   backend stops calling for 30 seconds, then lets one call try. ml gives up after its own timeout, which is shorter.
 - With one run per minute, scores come from ml again at the first or second run after it is back.
-- A fallback score has the anomaly rules, but not the anomaly model. `eta_hours` and `delay_hours` are null for every scorer so far.
+- A fallback score has the anomaly rules, but not the anomaly model. Its `eta_hours` is the remaining distance at the mean speed.
 - The UI shows which scorer was used, and `GET /api/v1/system/status` reports ml as down.
 - Explanations, news tagging and questions have no fallback. They return 503 as a `ProblemDetail`.
 - The rules exist twice (Python and Java). Both test suites check the same cases in
   `contracts/test-vectors`.
+
+## Models
+
+ml reads its models from `ml/models` in the image when it starts. The ETA model is the newest folder in `ml/models/eta_lgbm`, or the one
+that `ETA_MODEL_VERSION` names. See [RISK_MODEL.md](RISK_MODEL.md#predicted-arrival).
+
+- **Registry:** backend asks ml every 5 minutes which ETA model it uses and records it in `model_registry`. `POST /api/v1/admin/models` records
+  one by hand. ml never writes to the database.
+- **Admin endpoints** need `Authorization: Bearer <ADMIN_TOKEN>`. They answer 403 while `ADMIN_TOKEN` is empty, which is the default.
+- **Training data:** backend writes `eta_sample` once an hour, for live vessels only. The training scripts read it as `ml_reader`, which can
+  log in only while `ML_READER_PASSWORD` is set, and can read only the columns that training needs.
 
 ## data_origin rules
 

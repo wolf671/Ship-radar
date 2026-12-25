@@ -72,7 +72,7 @@ class JdbcFeatureBuilderTest {
         VesselFeatures f = candidate.features();
         assertThat(f.reportedEtaHours()).isEqualTo(12, within(0.01));
         assertThat(f.draughtM()).isEqualTo(10);
-        assertThat(Arrays.asList(f.sog(), f.remainingNm(), f.sogMean6h(), f.sogDropRatio(), f.congestionIdx(),
+        assertThat(Arrays.asList(f.sog(), f.remainingNm(), f.sogMean6h(), f.sogStd6h(), f.sogDropRatio(), f.congestionIdx(),
                 f.waveHeightM(), f.chokepointIdx(), f.newsIdx(), f.disasterIdx(), f.gapMinutes(), f.impliedSpeedKn(),
                 f.radiusNm3h(), f.draughtChangeM(), f.step())).containsOnlyNulls();
     }
@@ -171,6 +171,8 @@ class JdbcFeatureBuilderTest {
         assertThat(f.impliedSpeedKn()).isEqualTo(12, within(0.2));
         assertThat(f.radiusNm3h()).isEqualTo(35.6, within(0.5));
         assertThat(f.sogMean6h()).isBetween(11.5, 12.0);
+        // 48 or 49 means of 12 knots and one of 3.5
+        assertThat(f.sogStd6h()).isBetween(1.0, 1.7);
         assertThat(f.sogDropRatio()).isEqualTo(1 - 3 / f.sogMean6h(), within(1e-9));
         assertThat(f.step().gapMinutes()).isEqualTo(1, within(0.01));
         assertThat(f.step().speedDeltaKn()).isEqualTo(1);
@@ -194,7 +196,7 @@ class JdbcFeatureBuilderTest {
 
     @Test
     void simulatedVesselsMayMoveFasterThanTheyReport() {
-        vessel(DataOrigin.SIMULATED, null);
+        vessel(DataOrigin.SIMULATED, "INNSA");
         // The default speedup is 10: 150 knots on the map, 15 reported
         position(DataOrigin.SIMULATED, 2, 10, 60, 15.0, 0.0, 0);
         position(DataOrigin.SIMULATED, 0, 10 + 5.0 / 60, 60, 15.0, 0.0, 0);
@@ -203,6 +205,7 @@ class JdbcFeatureBuilderTest {
 
         assertThat(f.impliedSpeedKn()).isEqualTo(15, within(0.2));
         assertThat(f.step().distanceJumpNm()).isZero();
+        assertThat(f.remainingNm()).as("about 930 nm on the map").isBetween(85.0, 110.0);
     }
 
     @Test
