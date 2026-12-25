@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   input,
@@ -118,6 +119,9 @@ export class MapPage {
         untracked(() => this.detail.reload());
       }
     });
+    // The scorer can change while the score stays the same
+    const timer = setInterval(() => this.detail.reload(), 20_000);
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }
 
   protected select(mmsi: number | null): void {

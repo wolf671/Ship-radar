@@ -3,7 +3,7 @@
 Live vessel risk scoring: ingest AIS and context signals, score each vessel, stream the results to a map.
 
 The map shows vessels moving live, with ports and chokepoints: simulated by default, or real ones from Digitraffic. It
-also works without internet access. There are no risk scores yet, so every vessel is grey.
+also works without internet access. Every vessel gets a risk score once a minute.
 See [docs/PROGRESS.md](docs/PROGRESS.md) for status and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design.
 
 ## Quick start

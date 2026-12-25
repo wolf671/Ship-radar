@@ -5,6 +5,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Phase 7: risk scores. ml scores with weighted rules and finds unusual behaviour (`/v1/score/batch`, `/v1/anomaly/batch`,
+  `/v1/model/info`). Backend scores every active vessel once a minute and uses the same rules itself when ml is down.
+- The vessel panel shows what adds to the score, unusual behaviour and who scored it. "Highest risk" shows the scorer.
+- `docs/RISK_MODEL.md`, shared test cases in `contracts/test-vectors`, and shipping lanes to the demo ports (`sea_route`).
+- Simulated storms, marked as such, where the simulated vessels have their incidents.
 - Phase 6: risk signals from Open-Meteo, GDACS, GDELT and IMF PortWatch, and port congestion from our own vessel data. Page
   "Signals", signal layers on the map, "as of" dates for chokepoints, and the state of each source on the dashboard.
 - `DEMO_MODE=offline` now also covers the signals: recorded and made-up data from `data/fixtures`, no outside request.
@@ -33,6 +38,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `LIVE_OTHER` data origin for live data from providers other than Digitraffic.
 
 ### Changed
+- ml contract: up to 1,000 vessels per request, optional weights, movement data and the anomaly model.
+- The simulator starts with 6 hours of history, and its slow vessel changes speed every hour.
 - `port_congestion_daily` has one row per port, day and source, and `/ports/{locode}/congestion` returns them all.
 - `DEMO_MODE` accepts only `auto` (new default) or `offline`. An existing `.env` with `offline` keeps the bundled map.
 - The simulator moves its vessels every 4 seconds instead of 10.

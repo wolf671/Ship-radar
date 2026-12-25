@@ -26,16 +26,17 @@ final class Simulation {
     /** Incidents repeat after this time. */
     static final Duration INCIDENT_PERIOD = Duration.ofHours(2);
 
-    /** Any period of this length holds a complete AIS gap, with a report before and after it. */
-    static final Duration HISTORY = INCIDENT_PERIOD.plus(GAP).plusMinutes(2);
+    /** The mean speed of 6 hours needs it, or a slowdown looks normal. It also holds a complete AIS gap. */
+    static final Duration HISTORY = Duration.ofHours(6);
 
     private static final double DWELL_HOURS = 0.5;
     private static final double[] BAB_EL_MANDEB = {12.7, 43.3};
     private static final double[] NHAVA_SHEVA_ANCHORAGE = {18.85, 72.75};
 
-    // The slow vessel goes back and forth: normal speed, slow into the strait, slow out of it, normal speed
-    private static final double FAST_HOURS = 0.75;
-    private static final double HALF_CYCLE_HOURS = 2;
+    // The slow vessel goes back and forth: normal speed, slow into the strait, slow out of it, normal speed.
+    // One hour each, so that the mean speed of the last 6 hours stays at least twice the slow speed
+    private static final double FAST_HOURS = 0.5;
+    private static final double HALF_CYCLE_HOURS = 1;
 
     enum Behaviour {
         SAIL, AIS_GAP, SLOW_DOWN, QUEUE

@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
@@ -39,8 +40,12 @@ class CongestionService {
     private static SignalEvent event(Waiting port, Instant now, LocalDate today) {
         String title = "%s: %d %s waiting".formatted(port.portName(), port.vessels(),
                 port.vessels() == 1 ? "vessel" : "vessels");
+        Map<String, Object> payload = new HashMap<>(Map.of("waiting", port.vessels()));
+        if (port.usual() != null) {
+            payload.put("usual", port.usual());
+        }
         return new SignalEvent(SignalType.CONGESTION, port.locode() + ":" + today,
                 Severity.congestion(port.vessels(), port.usual()), title, null, null, port.locode(), null, now,
-                now.plus(INTERVAL.multipliedBy(3)), Map.of("waiting", port.vessels()), port.origin());
+                now.plus(INTERVAL.multipliedBy(3)), payload, port.origin());
     }
 }

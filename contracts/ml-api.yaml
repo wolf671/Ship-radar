@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Ship Risk Radar ML API
-  version: 0.1.0
+  version: 0.2.0
   description: |
     Stateless scoring service. Called only by backend. It has no database access and keeps nothing between requests.
 
@@ -53,9 +53,24 @@ paths:
       tags: [scoring]
       operationId: scoreBatch
       summary: Score a batch of vessels
-      description: Returns one result per input item, in the same order.
+      description: |
+        Returns one result per input item, in the same order. The formula is in docs/RISK_MODEL.md, and
+        contracts/test-vectors/rule_score.json holds examples that ml and backend must both reproduce.
       requestBody:
-        $ref: '#/components/requestBodies/VesselBatch'
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  $ref: '#/components/schemas/VesselItems'
+                weights:
+                  oneOf:
+                    - $ref: '#/components/schemas/Weights'
+                    - type: 'null'
+                  description: Without them, the default weights apply
       responses:
         '200':
           description: Scores
@@ -71,6 +86,8 @@ paths:
                       $ref: '#/components/schemas/ScoreResult'
         '422':
           $ref: '#/components/responses/ValidationError'
+        '504':
+          $ref: '#/components/responses/Timeout'
 
   /v1/anomaly/batch:
     post:
@@ -95,6 +112,8 @@ paths:
                       $ref: '#/components/schemas/AnomalyResult'
         '422':
           $ref: '#/components/responses/ValidationError'
+        '504':
+          $ref: '#/components/responses/Timeout'
 
   /v1/eta/predict:
     post:
@@ -205,11 +224,7 @@ components:
             required: [items]
             properties:
               items:
-                type: array
-                minItems: 1
-                maxItems: 500
-                items:
-                  $ref: '#/components/schemas/VesselFeatures'
+                $ref: '#/components/schemas/VesselItems'
     SingleVessel:
       required: true
       content:
@@ -218,6 +233,12 @@ components:
             $ref: '#/components/schemas/VesselFeatures'
 
   responses:
+    Timeout:
+      description: The request took longer than the time limit of this service
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
     ValidationError:
       description: Request failed validation (FastAPI's standard error body)
       content:
@@ -248,6 +269,38 @@ components:
     RiskLevel:
       type: string
       enum: [LOW, MEDIUM, HIGH]
+      description: LOW below 40, MEDIUM from 40, HIGH from 70
+
+    VesselItems:
+      type: array
+      minItems: 1
+      maxItems: 1000
+      items:
+        $ref: '#/components/schemas/VesselFeatures'
+
+    Weights:
+      type: object
+      description: Weight of each component. They must add up to 1.
+      additionalProperties: false
+      required: [congestion, weather, chokepoint, speed_drop, news, disaster]
+      properties:
+        congestion:
+          $ref: '#/components/schemas/Weight'
+        weather:
+          $ref: '#/components/schemas/Weight'
+        chokepoint:
+          $ref: '#/components/schemas/Weight'
+        speed_drop:
+          $ref: '#/components/schemas/Weight'
+        news:
+          $ref: '#/components/schemas/Weight'
+        disaster:
+          $ref: '#/components/schemas/Weight'
+
+    Weight:
+      type: number
+      minimum: 0
+      maximum: 1
 
     Scorer:
       type: string
@@ -316,9 +369,27 @@ components:
           description: Mean speed over the last 6 hours in knots
         sog_drop_ratio:
           type: [number, 'null']
-          description: 1 - sog / sog_mean_6h. Positive when slowing down, negative when speeding up.
+          description: |
+            1 - sog / sog_mean_6h. Positive when slowing down, negative when speeding up. Null when the mean is below
+            2 knots, because then it is only noise.
         congestion_idx:
           $ref: '#/components/schemas/Index'
+        congestion_locode:
+          type: [string, 'null']
+          pattern: '^[A-Z]{2}[A-Z2-9]{3}$'
+          description: Port that `congestion_idx` is about. Only for `top_reason`, like the next three fields.
+        vessels_waiting:
+          type: [integer, 'null']
+          minimum: 0
+          description: Vessels waiting at that port now
+        vessels_usual:
+          type: [number, 'null']
+          minimum: 0
+          description: 90th percentile of the daily maximum of the last 7 days, today excluded
+        chokepoint_name:
+          type: [string, 'null']
+          maxLength: 100
+          description: Chokepoint that `chokepoint_idx` is about
         wave_height_m:
           type: [number, 'null']
           minimum: 0
@@ -334,6 +405,55 @@ components:
         reported_eta_hours:
           type: [number, 'null']
           description: Hours from `ts` to the ETA reported over AIS. Negative when that ETA has passed.
+        gap_minutes:
+          type: [number, 'null']
+          minimum: 0
+          description: Longest time between two reports in the last 3 hours
+        implied_speed_kn:
+          type: [number, 'null']
+          minimum: 0
+          description: |
+            Highest speed needed to get from one position to the next in the last 3 hours, from positions at least 30
+            seconds apart. For simulated vessels backend divides distances by the simulator's speedup.
+        sog_mean_3h:
+          type: [number, 'null']
+          minimum: 0
+        radius_nm_3h:
+          type: [number, 'null']
+          minimum: 0
+          description: Greatest distance from the current position in the last 3 hours. Null with less history.
+        draught_change_m:
+          type: [number, 'null']
+          minimum: 0
+          description: Largest change of the reported draught in the last 24 hours, null without a change
+        step:
+          oneOf:
+            - $ref: '#/components/schemas/MovementStep'
+            - type: 'null'
+          description: The newest movement, input of the anomaly model
+
+    MovementStep:
+      type: object
+      description: |
+        Difference between the first position of the newest minute with data and that of the minute with data before it.
+        training/fit_anomaly.py computes the same values from recorded messages.
+      required: [speed_delta_kn, course_delta_deg, gap_minutes, distance_jump_nm]
+      properties:
+        speed_delta_kn:
+          type: number
+          minimum: 0
+        course_delta_deg:
+          type: number
+          minimum: 0
+          maximum: 180
+          description: 0 when the vessel was slower than 1 knot at either position, or a course is unknown
+        gap_minutes:
+          type: number
+          minimum: 0
+        distance_jump_nm:
+          type: number
+          minimum: 0
+          description: Distance covered beyond what the higher of the two reported speeds explains
 
     ScoreResult:
       type: object
@@ -360,7 +480,9 @@ components:
           $ref: '#/components/schemas/RiskLevel'
         components:
           type: object
-          description: Points each component adds to the score, keyed by component name
+          description: |
+            Points each component adds to the score, keyed by the names in `Weights`. They add up to `risk_score` before
+            it is rounded.
           additionalProperties:
             type: number
           examples:
@@ -372,7 +494,7 @@ components:
         eta_hours:
           type: [number, 'null']
           minimum: 0
-          description: Predicted hours to arrival, null without a destination
+          description: Predicted hours to arrival, null without a destination. Always null until the ETA model exists.
         delay_hours:
           type: [number, 'null']
           description: eta_hours - reported_eta_hours. Negative means early.
@@ -402,6 +524,8 @@ components:
             type: string
         model_version:
           type: string
+          description: Version of the rules, followed by that of the anomaly model when one is loaded
+          examples: [anomaly-rules-1+iforest-20261225]
 
     EtaResult:
       type: object
@@ -518,10 +642,11 @@ components:
           const: ok
         model_loaded:
           type: boolean
+          description: Whether a trained model is loaded. So far that can only be the anomaly model.
 
     ModelInfo:
       type: object
-      required: [model_version, scorer, trained_at, training_data_origins, features, metrics]
+      required: [model_version, scorer, trained_at, training_data_origins, features, metrics, weights, anomaly_model]
       properties:
         model_version:
           type: string
@@ -542,6 +667,37 @@ components:
         metrics:
           type: object
           description: Evaluation metrics by name. Empty for the rule scorer.
+          additionalProperties:
+            type: number
+        weights:
+          $ref: '#/components/schemas/Weights'
+          description: The default weights
+        anomaly_model:
+          oneOf:
+            - $ref: '#/components/schemas/AnomalyModel'
+            - type: 'null'
+          description: Null when only the rules are used
+
+    AnomalyModel:
+      type: object
+      required: [version, trained_at, training_data_origins, features, metrics]
+      properties:
+        version:
+          type: string
+          examples: [iforest-20261225]
+        trained_at:
+          type: string
+          format: date-time
+        training_data_origins:
+          type: array
+          items:
+            $ref: '#/components/schemas/DataOrigin'
+        features:
+          type: array
+          items:
+            type: string
+        metrics:
+          type: object
           additionalProperties:
             type: number
 

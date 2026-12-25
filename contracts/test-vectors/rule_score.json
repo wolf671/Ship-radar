@@ -1,0 +1,183 @@
+{
+  "about": "Examples that ml (Python) and backend (Java) must both reproduce exactly. The expected values were worked out by hand from docs/RISK_MODEL.md, not copied from either program. Features that are left out are null.",
+  "model_version": "rule-1",
+  "default_weights": {"congestion": 0.25, "weather": 0.20, "chokepoint": 0.20, "speed_drop": 0.15, "news": 0.10, "disaster": 0.10},
+  "scores": [
+    {
+      "name": "nothing known",
+      "features": {},
+      "expected": {
+        "risk_score": 0, "risk_level": "LOW", "top_reason": "No risk factor found",
+        "components": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 0, "news": 0, "disaster": 0}
+      }
+    },
+    {
+      "name": "ordinary changes of speed are not a reason",
+      "features": {"nav_status": 0, "sog": 14.1, "remaining_nm": 500, "sog_drop_ratio": 0.06},
+      "expected": {
+        "risk_score": 1, "risk_level": "LOW", "top_reason": "No risk factor found",
+        "components": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 0.9, "news": 0, "disaster": 0}
+      }
+    },
+    {
+      "name": "queue at anchor, three times the usual number",
+      "features": {"nav_status": 1, "sog": 0.1, "congestion_idx": 1, "congestion_locode": "INNSA", "vessels_waiting": 9, "vessels_usual": 3},
+      "expected": {
+        "risk_score": 25, "risk_level": "LOW", "top_reason": "Waiting at INNSA anchorage: 9 ships queued, 3x normal",
+        "components": {"congestion": 25, "weather": 0, "chokepoint": 0, "speed_drop": 0, "news": 0, "disaster": 0}
+      }
+    },
+    {
+      "name": "one ship waits at the destination, no history",
+      "features": {"nav_status": 0, "congestion_idx": 0.33, "congestion_locode": "SGSIN", "vessels_waiting": 1},
+      "expected": {
+        "risk_score": 8, "risk_level": "LOW", "top_reason": "Queue at SGSIN: 1 ship waiting",
+        "components": {"congestion": 8.25, "weather": 0, "chokepoint": 0, "speed_drop": 0, "news": 0, "disaster": 0}
+      }
+    },
+    {
+      "name": "waves count half, wind counts less",
+      "features": {"wave_height_m": 4, "wind_speed_ms": 14.6},
+      "expected": {
+        "risk_score": 10, "risk_level": "LOW", "top_reason": "Rough weather: waves up to 4.0 m, wind up to 15 m/s",
+        "components": {"congestion": 0, "weather": 10, "chokepoint": 0, "speed_drop": 0, "news": 0, "disaster": 0}
+      }
+    },
+    {
+      "name": "wind alone, above its maximum",
+      "features": {"wind_speed_ms": 30},
+      "expected": {
+        "risk_score": 20, "risk_level": "LOW", "top_reason": "Rough weather: wind up to 30 m/s",
+        "components": {"congestion": 0, "weather": 20, "chokepoint": 0, "speed_drop": 0, "news": 0, "disaster": 0}
+      }
+    },
+    {
+      "name": "calm sea gives nothing",
+      "features": {"wave_height_m": 1.9, "wind_speed_ms": 12},
+      "expected": {
+        "risk_score": 0, "risk_level": "LOW", "top_reason": "No risk factor found",
+        "components": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 0, "news": 0, "disaster": 0}
+      }
+    },
+    {
+      "name": "speed drop of exactly half at sea counts in full",
+      "features": {"nav_status": 0, "sog": 6, "sog_mean_6h": 12, "sog_drop_ratio": 0.5, "remaining_nm": 20.1},
+      "expected": {
+        "risk_score": 15, "risk_level": "LOW", "top_reason": "Speed dropped to 6.0 knots, 50% below the average of the last 6 hours",
+        "components": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 15, "news": 0, "disaster": 0}
+      }
+    },
+    {
+      "name": "smaller speed drop counts in part",
+      "features": {"nav_status": 0, "sog": 9, "sog_mean_6h": 12, "sog_drop_ratio": 0.25, "remaining_nm": 400},
+      "expected": {
+        "risk_score": 4, "risk_level": "LOW", "top_reason": "Speed dropped to 9.0 knots, 25% below the average of the last 6 hours",
+        "components": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 3.75, "news": 0, "disaster": 0}
+      }
+    },
+    {
+      "name": "large speed drop with an unknown destination counts by its size",
+      "features": {"nav_status": 0, "sog": 2, "sog_mean_6h": 10, "sog_drop_ratio": 0.8},
+      "expected": {
+        "risk_score": 12, "risk_level": "LOW", "top_reason": "Speed dropped to 2.0 knots, 80% below the average of the last 6 hours",
+        "components": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 12, "news": 0, "disaster": 0}
+      }
+    },
+    {
+      "name": "slowing down to arrive is normal",
+      "features": {"nav_status": 0, "sog": 4, "sog_mean_6h": 14, "sog_drop_ratio": 0.71, "remaining_nm": 20},
+      "expected": {
+        "risk_score": 0, "risk_level": "LOW", "top_reason": "No risk factor found",
+        "components": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 0, "news": 0, "disaster": 0}
+      }
+    },
+    {
+      "name": "at anchor or moored a speed drop means nothing",
+      "features": {"nav_status": 5, "sog": 0, "sog_mean_6h": 11, "sog_drop_ratio": 1, "remaining_nm": 300},
+      "expected": {
+        "risk_score": 0, "risk_level": "LOW", "top_reason": "No risk factor found",
+        "components": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 0, "news": 0, "disaster": 0}
+      }
+    },
+    {
+      "name": "speeding up gives nothing",
+      "features": {"nav_status": 0, "sog": 15, "sog_mean_6h": 10, "sog_drop_ratio": -0.5, "remaining_nm": 300},
+      "expected": {
+        "risk_score": 0, "risk_level": "LOW", "top_reason": "No risk factor found",
+        "components": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 0, "news": 0, "disaster": 0}
+      }
+    },
+    {
+      "name": "exactly 39.5 rounds up to MEDIUM, and the first of equal components is named",
+      "features": {"nav_status": 0, "congestion_idx": 0.8, "congestion_locode": "LKCMB", "vessels_waiting": 4, "vessels_usual": 5, "chokepoint_idx": 0.975, "chokepoint_name": "Suez Canal"},
+      "expected": {
+        "risk_score": 40, "risk_level": "MEDIUM", "top_reason": "Queue at LKCMB: 4 ships waiting",
+        "components": {"congestion": 20, "weather": 0, "chokepoint": 19.5, "speed_drop": 0, "news": 0, "disaster": 0}
+      }
+    },
+    {
+      "name": "exactly 2.5 rounds up, not to the even number",
+      "features": {"news_idx": 0.25},
+      "expected": {
+        "risk_score": 3, "risk_level": "LOW", "top_reason": "Disruptive news about the route or destination",
+        "components": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 0, "news": 2.5, "disaster": 0}
+      }
+    },
+    {
+      "name": "39 is still LOW",
+      "features": {"chokepoint_idx": 1, "chokepoint_name": "Strait of Hormuz", "wave_height_m": 5.8},
+      "expected": {
+        "risk_score": 39, "risk_level": "LOW", "top_reason": "Traffic disruption at Strait of Hormuz, on or near the route",
+        "components": {"congestion": 0, "weather": 19, "chokepoint": 20, "speed_drop": 0, "news": 0, "disaster": 0}
+      }
+    },
+    {
+      "name": "storm, closure, news and a slow ship make HIGH",
+      "features": {"nav_status": 0, "sog": 3, "sog_mean_6h": 7.5, "sog_drop_ratio": 0.6, "remaining_nm": 2000, "wave_height_m": 6.5, "wind_speed_ms": 24, "chokepoint_idx": 1, "chokepoint_name": "Bab el-Mandeb", "news_idx": 1, "disaster_idx": 1},
+      "expected": {
+        "risk_score": 75, "risk_level": "HIGH", "top_reason": "Rough weather: waves up to 6.5 m, wind up to 24 m/s",
+        "components": {"congestion": 0, "weather": 20, "chokepoint": 20, "speed_drop": 15, "news": 10, "disaster": 10}
+      }
+    },
+    {
+      "name": "exactly 70 is HIGH",
+      "features": {"nav_status": 1, "congestion_idx": 1, "wave_height_m": 6, "chokepoint_idx": 0.75, "disaster_idx": 1},
+      "expected": {
+        "risk_score": 70, "risk_level": "HIGH", "top_reason": "Port congestion",
+        "components": {"congestion": 25, "weather": 20, "chokepoint": 15, "speed_drop": 0, "news": 0, "disaster": 10}
+      }
+    },
+    {
+      "name": "everything at its maximum",
+      "features": {"nav_status": 0, "sog": 0, "sog_drop_ratio": 1, "remaining_nm": 500, "congestion_idx": 1, "wave_height_m": 9, "chokepoint_idx": 1, "news_idx": 1, "disaster_idx": 1},
+      "expected": {
+        "risk_score": 100, "risk_level": "HIGH", "top_reason": "Port congestion",
+        "components": {"congestion": 25, "weather": 20, "chokepoint": 20, "speed_drop": 15, "news": 10, "disaster": 10}
+      }
+    },
+    {
+      "name": "other weights",
+      "weights": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 0, "news": 0.3, "disaster": 0.7},
+      "features": {"congestion_idx": 1, "news_idx": 1, "disaster_idx": 0.6},
+      "expected": {
+        "risk_score": 72, "risk_level": "HIGH", "top_reason": "Disaster alert near the vessel or its route",
+        "components": {"congestion": 0, "weather": 0, "chokepoint": 0, "speed_drop": 0, "news": 30, "disaster": 42}
+      }
+    }
+  ],
+  "anomalies": [
+    {"name": "nothing known", "features": {}, "expected": []},
+    {"name": "gap of exactly 30 minutes is allowed", "features": {"gap_minutes": 30}, "expected": []},
+    {"name": "gap", "features": {"gap_minutes": 40.5}, "expected": ["No AIS signal for 41 minutes"]},
+    {"name": "50 knots is allowed", "features": {"implied_speed_kn": 50}, "expected": []},
+    {"name": "jump", "features": {"implied_speed_kn": 166.5}, "expected": ["Position jump: 167 knots needed between two reports"]},
+    {"name": "loitering", "features": {"nav_status": 0, "radius_nm_3h": 1.9, "sog_mean_3h": 0.5}, "expected": ["Under way for 3 hours, but stayed within 2 nm"]},
+    {"name": "2 nm is far enough", "features": {"nav_status": 0, "radius_nm_3h": 2, "sog_mean_3h": 4}, "expected": []},
+    {"name": "at anchor is not loitering", "features": {"nav_status": 1, "radius_nm_3h": 0.1, "sog_mean_3h": 0.6}, "expected": []},
+    {"name": "lying still with the wrong status is not loitering", "features": {"nav_status": 0, "radius_nm_3h": 0.1, "sog_mean_3h": 0.4}, "expected": []},
+    {"name": "loitering needs 3 hours of history", "features": {"nav_status": 0, "sog_mean_3h": 4}, "expected": []},
+    {"name": "small draught change", "features": {"draught_change_m": 1.9}, "expected": []},
+    {"name": "draught change", "features": {"draught_change_m": 2}, "expected": ["Draught changed by 2.0 m within 24 hours"]},
+    {"name": "several at once", "features": {"gap_minutes": 60, "draught_change_m": 3.25}, "expected": ["No AIS signal for 60 minutes", "Draught changed by 3.3 m within 24 hours"]}
+  ]
+}

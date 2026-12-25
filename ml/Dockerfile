@@ -5,6 +5,7 @@ ENV UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never PYTHONUNBUFFERED=1 PATH=/srv/.ve
 COPY pyproject.toml uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev
 COPY app ./app
+COPY models ./models
 RUN useradd --system --no-create-home app
 USER app
 EXPOSE 8000

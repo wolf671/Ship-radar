@@ -1,0 +1,23 @@
+{
+  "version": "iforest-20261225",
+  "trained_at": "2026-12-25T15:01:49+00:00",
+  "training_data_origins": [
+    "REPLAY"
+  ],
+  "features": [
+    "speed_delta_kn",
+    "course_delta_deg",
+    "gap_minutes",
+    "distance_jump_nm"
+  ],
+  "metrics": {
+    "movements": 15449,
+    "vessels": 603,
+    "recorded_minutes": 45,
+    "flagged_share": 0.02
+  },
+  "contamination": 0.02,
+  "random_state": 42,
+  "scikit_learn": "1.10.0",
+  "source": "Fintraffic / digitraffic.fi, license CC 4.0 BY"
+}

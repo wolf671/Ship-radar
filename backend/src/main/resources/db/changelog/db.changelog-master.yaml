@@ -45,3 +45,9 @@ databaseChangeLog:
   - include:
       file: changes/0014-congestion-source.sql
       relativeToChangelogFile: true
+  - include:
+      file: changes/0015-sea-route.sql
+      relativeToChangelogFile: true
+  - include:
+      file: changes/0016-risk-retention.sql
+      relativeToChangelogFile: true

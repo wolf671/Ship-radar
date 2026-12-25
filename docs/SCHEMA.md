@@ -256,6 +256,27 @@ Constraints:
 
 Indexes:
 - `ix_risk_score_mmsi: btree (mmsi, scored_at DESC)`
+- `ix_risk_score_scored_at: brin (scored_at)`
+
+## sea_route
+
+Precomputed shipping lanes, each ending at a port (reference data). Not for navigation.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `id` | bigint | no | identity |  |
+| `origin` | text | no |  | Where the lane starts: a place name or a UN/LOCODE |
+| `dest_locode` | text | no |  |  |
+| `geom` | geography(LineString,4326) | no |  |  |
+| `source` | text | no |  |  |
+
+Constraints:
+- `UNIQUE (origin, dest_locode)`
+- `PRIMARY KEY (id)`
+- `FOREIGN KEY (dest_locode) REFERENCES port(locode)`
+
+Indexes:
+- `ix_sea_route_dest: btree (dest_locode)`
 
 ## signal_event
 

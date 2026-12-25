@@ -7,4 +7,7 @@ def test_health_matches_contract() -> None:
     response = TestClient(app).get("/health")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "model_loaded": False}
+    assert response.json() == {
+        "status": "ok",
+        "model_loaded": app.state.anomaly_model is not None,
+    }

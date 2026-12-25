@@ -35,6 +35,7 @@ class MigrationTest {
         assertThat(count(jdbc, "port")).isEqualTo(12);
         assertThat(count(jdbc, "chokepoint")).isEqualTo(6);
         assertThat(count(jdbc, "anchorage")).isEqualTo(12);
+        assertThat(count(jdbc, "sea_route")).isEqualTo(192);
         assertThat(jdbc.sql("SELECT count(*) FROM vessel WHERE data_origin = 'SIMULATED'").query(Integer.class).single())
                 .isEqualTo(12);
         assertThat(jdbc.sql("SELECT sum(w.value::numeric) = 1 FROM app_config, jsonb_each_text(value) w WHERE app_config.key = 'risk.weights'")
@@ -48,6 +49,9 @@ class MigrationTest {
             liquibase.update(demo, new LabelExpression());
             int applied = count(db, "databasechangelog");
 
+            liquibase.rollback(3, demo, new LabelExpression());
+            assertThat(tables(db)).doesNotContain("sea_route");
+
             liquibase.rollback(1, demo, new LabelExpression());
             // Fails when the key still contains the source
             db.sql("INSERT INTO port_congestion_daily (port_locode, day, source, data_origin)"
@@ -60,7 +64,7 @@ class MigrationTest {
             assertThat(count(db, "app_config")).isZero();
             assertThat(count(db, "vessel")).isEqualTo(12);
 
-            liquibase.rollback(applied - 3, demo, new LabelExpression());
+            liquibase.rollback(applied - 6, demo, new LabelExpression());
             assertThat(tables(db)).isEmpty();
 
             liquibase.update(demo, new LabelExpression());
@@ -72,7 +76,7 @@ class MigrationTest {
     void demoDataIsLeftOutWithoutTheDemoContext() throws Exception {
         inEmptyDatabase("no_demo_test", (liquibase, db) -> {
             liquibase.update(new Contexts("default"), new LabelExpression());
-            assertThat(tables(db)).hasSize(14);
+            assertThat(tables(db)).hasSize(15);
             assertThat(count(db, "port")).isZero();
             assertThat(count(db, "vessel")).isZero();
         });

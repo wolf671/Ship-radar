@@ -20,13 +20,13 @@ const RISK: RiskScore = {
   ts: '2026-12-25T10:00:00Z',
   riskScore: 81.6,
   riskLevel: 'HIGH',
-  components: {},
+  components: { news: 0, congestion: 25, speed_drop: 7.5 },
   topReason: 'Port is congested',
   etaHours: 20,
   delayHours: 6,
   anomalyFlag: false,
   anomalyReasons: [],
-  modelVersion: 'rules-1',
+  modelVersion: 'rule-1',
   scorer: 'RULE',
   dataOrigin: 'SYNTHETIC',
 };
@@ -66,6 +66,28 @@ describe('VesselPanel', () => {
     expect(text()).toContain('SYNTHETIC');
     expect(text()).toContain('Port is congested');
     expect(text()).toMatch(/Predicted ETA\s*26 Dec, 12:30 UTC/);
+  });
+
+  it('shows what adds to the score, the largest part first, and who scored it', () => {
+    show({ ...DETAIL, risk: RISK });
+    const parts = [...element().querySelectorAll('.parts li')];
+    expect(parts.map((p) => p.textContent!.trim().replace(/\s+/g, ' '))).toEqual([
+      'Port congestion25.0',
+      'Speed drop7.5',
+      'News0.0',
+    ]);
+    const widths = parts.map((p) => p.querySelector<HTMLElement>('.bar span')!.style.width);
+    expect(widths).toEqual(['100%', '30%', '0%']);
+    expect(text()).toContain('Scored by RULE, model rule-1');
+    expect(text()).not.toContain('Unusual behaviour');
+  });
+
+  it('shows unusual behaviour and the fallback scorer', () => {
+    const anomalyReasons = ['No AIS signal for 45 minutes', '<b>x</b>'];
+    show({ ...DETAIL, risk: { ...RISK, scorer: 'RULE_FALLBACK', anomalyFlag: true, anomalyReasons } });
+    expect(text()).toContain('Scored by RULE_FALLBACK, model rule-1');
+    const items = [...element().querySelectorAll('.anomalies li')].map((li) => li.textContent);
+    expect(items).toEqual(anomalyReasons);
   });
 
   it('prefers the live speed', () => {

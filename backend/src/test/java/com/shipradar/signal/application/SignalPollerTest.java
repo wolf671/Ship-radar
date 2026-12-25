@@ -38,6 +38,9 @@ class SignalPollerTest {
     private CongestionService congestion;
 
     @Autowired
+    private SimulatedIncidents incidents;
+
+    @Autowired
     private SignalStore store;
 
     @Autowired
@@ -56,7 +59,7 @@ class SignalPollerTest {
     private JdbcClient jdbc;
 
     private SignalPoller offline() {
-        return new SignalPoller(providers, congestion, store, status, transaction, properties,
+        return new SignalPoller(providers, congestion, incidents, store, status, transaction, properties,
                 new SystemProperties("offline"), json);
     }
 
@@ -79,6 +82,16 @@ class SignalPollerTest {
                 .contains("open-meteo", "gdacs", "gdelt", "portwatch", "ais");
         assertThat(jdbc.sql("SELECT count(*) FROM signal_event WHERE type = 'NEWS' AND related_locode = 'LKCMB'"
                 + " AND lat IS NOT NULL").query(Integer.class).single()).isEqualTo(1);
+    }
+
+    @Test
+    void simulatedIncidentsAreMarkedAndRunOnlyWithTheSimulator() {
+        assertThat(incidents.active()).isFalse();
+
+        assertThat(offline().run(SimulatedIncidents.SOURCE, incidents::create)).isTrue();
+
+        assertThat(jdbc.sql("SELECT count(*) FROM signal_event WHERE source = 'simulated-incidents' AND lat IS NOT NULL"
+                + " AND data_origin = 'SIMULATED' AND title LIKE '[Simulated] %'").query(Integer.class).single()).isEqualTo(6);
     }
 
     @Test

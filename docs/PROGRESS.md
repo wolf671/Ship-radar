@@ -2,6 +2,28 @@
 
 ## Done
 
+**Phase 7: scoring and fallback (2026-12-25).** Every active vessel gets a score, a reason and a level once a minute. See
+[RISK_MODEL.md](RISK_MODEL.md) and "Scoring" in [ARCHITECTURE.md](ARCHITECTURE.md). **The weights are design choices, not validated.**
+- ml: scores and anomaly rules for up to 1,000 vessels per request, an IsolationForest trained on recorded live positions, model info.
+- Backend: features from one query, one retry, circuit breaker, the same rules in Java, weights from `app_config`, scores kept 7 days.
+- Web: what adds to the score, unusual behaviour, and who scored it.
+- Python and Java pass the same 33 shared cases.
+- Checked in the running app: with ml stopped, scores continued as `RULE_FALLBACK`, and the open vessel panel changed by
+  itself. After a restart ml scored again within 14 seconds.
+- Checked on a new database: the slow vessel at Bab el-Mandeb reached 75 (HIGH) and raised an alert on the stream, the queue at Nhava Sheva
+  51 or 52 (MEDIUM).
+
+Differences from the phase brief:
+- ml says `RULE`, because the formula is a set of rules. `ML` is reserved for a trained risk model. After an outage `RULE` comes back.
+- With live signals only, the simulated incidents reach about 50. The simulator therefore also makes up a storm, a cyclone, a closure and
+  news, marked `SIMULATED`. They count only for simulated vessels.
+- `speed_drop` is 0 at anchor, moored and within 20 nm of the destination. Otherwise every arrival would look like a problem.
+- Forest fires and droughts do not count: 126 of 188 current disasters, and none concerns ships.
+- Loitering also needs a mean speed of 0.5 knots. Without it, moored ships that still report "under way" are flagged.
+- Distances of simulated vessels are divided by `SIM_SPEEDUP`. They would all exceed 50 knots otherwise.
+- `/score/batch` also returns the anomalies, so backend makes one call. `/anomaly/batch` exists too. Anomalies never change the score.
+- The slow simulated vessel now changes speed every hour instead of 1.5 and 2.5 hours, and the simulator starts with 6 hours of history.
+
 **Phase 6: risk signals (2026-12-25).** Weather, disasters, news, chokepoints and port congestion are collected and shown. See
 [DATA_SOURCES.md](DATA_SOURCES.md#risk-signals) and "Risk signals" in [ARCHITECTURE.md](ARCHITECTURE.md).
 - Signals page, signal layers on the map, "as of" dates, and the state of every source on the dashboard.
@@ -89,8 +111,7 @@ Differences from the phase brief:
 
 ## Next (proposed order)
 
-1. Scoring: rules in ml and backend against a shared fixture, then the ml-down fallback.
-2. Trained model, explanations, news tagging, questions.
+1. Trained risk and ETA model, explanations, news tagging, questions.
 
 ## Versions (checked 2026-12-25)
 
@@ -104,6 +125,7 @@ Differences from the phase brief:
 | Liquibase | from Boot: 5.0.5 | not checked | FSL-1.1-ALv2 licence, see ADR 0002 |
 | Python | 3.13 | 3.13.18 | 3.15 is the newest line |
 | FastAPI, uvicorn, ruff, pytest | `ml/uv.lock` | 0.168.4, 0.58.0, 0.17.8, 9.2.0 | Tests use `httpx2`: Starlette deprecated `httpx` |
+| scikit-learn, joblib | `ml/uv.lock` | 1.10.0, 1.6.x | The saved anomaly model needs the scikit-learn version it was made with |
 | uv | 0.14.0 | 0.14.0 | Pinned in `ml/Dockerfile` |
 | Angular | 22.3.x, `web/package-lock.json` | core 22.3.4, cli 22.3.2, Material 22.3.5 | |
 | TypeScript | 6.0.x | 6.0.3 in range, 7.1.2 overall | Angular 22 needs `>=6.0 <6.1` |
@@ -112,7 +134,7 @@ Differences from the phase brief:
 | Node | 24.15 or later in the 24 line | 24.24.0 | Angular CLI needs `^22.22.3`, `^24.15.0` or `>=26` |
 | WireMock (tests) | 3.13.3 standalone | 3.13.3, 4.0.0 is still a beta | |
 | Eclipse Paho MQTT v3 | 1.2.5 | 1.2.5 (2020) | No newer release. Works on Java 25. HiveMQ client 1.4.2 is the alternative |
-| searoute | `ml/uv.lock` | 1.7.1 | Only for the route script, not in the ml image |
+| searoute | `ml/uv.lock` | 1.7.1 | Only for the route scripts, not in the ml image |
 | PostgreSQL | 18 | 18.7 | The pinned image ships 18.6. PostgreSQL 19 is out |
 | PostGIS | 3.6 | 3.6.5 | The pinned image ships 3.6.4. PostGIS 3.7 is out |
 
@@ -132,28 +154,33 @@ Docker Hub registry, docs.spring.io. Python versions came from endoflife.date.
 - [ ] Waiting out the full 300 second health timeout. The faster path, a container that exits, was tested.
 - [ ] A live GDELT headline in the running app: none had arrived by the end of phase 6.
 - [ ] Signal polling for longer than an hour.
-- [ ] Alerts and scores with real scoring. So far only with rows inserted by tests.
 - [ ] `RECORD_REPLAY=true` on Linux: the container user may not be allowed to write to `data/replay`.
 - [ ] Digitraffic for longer than a few minutes, including the size of the database after 48 hours.
 
 - [ ] The web app in a browser other than the Chromium based one built into the development tool, and with a screen reader.
-- [ ] Coloured vessels, the risk gauge and alerts in the running app. Colours and gauge are covered by tests only.
+- [ ] Whether the scores say anything about real delays or incidents. There is no data to compare them with yet.
+- [ ] Scoring for more than 1,000 vessels, and for longer than an hour.
 
 **Open decisions:**
-- [ ] The LOW / MEDIUM / HIGH thresholds. The rule weights are seeded as `risk.weights`.
+- [ ] Validate the weights and the LOW / MEDIUM / HIGH thresholds, or keep them as design choices.
 - [ ] Whether IMF PortWatch has terms of its own. Check before any commercial use.
 - [ ] GDACS has no clear licence, and the free Open-Meteo API is for non-commercial use only. Settle both before any commercial use.
 - [ ] LLM use for news tagging and questions. `.env.example` has settings for Claude, turned off (`LLM_PROVIDER=none`).
 - [ ] Project licence.
 
 **Watch out for:**
-- On the map every vessel is grey until scoring exists. At country level a vessel moves less than a pixel in 10 seconds:
+- At country level a vessel moves less than a pixel in 10 seconds:
   zoom in, or set `SIM_SPEEDUP=60` for a demo.
 - The web app does not show `alert` events yet.
 - The web app loads at most 2,000 vessels.
 - On a phone, the filters and the vessel panel cover most of the map.
 - Digitraffic also sends rescue aircraft (MMSI 111...), which appear as vessels with speeds near 100 knots.
-- Risk is null and `/risk/top` is empty until scoring exists.
+- A vessel without data gets a low score, because unknown counts as 0.
+- A database from before phase 7 still holds the old rhythm of the slow vessel. For up to 6 hours it can stay at MEDIUM and show one false
+  position jump. Run reset for a clean start.
+- The anomaly model flags about 2% of ordinary movements by design. It was trained on vessels around Finland only.
+- The made-up closure replaces the live value of Bab el-Mandeb while the simulator runs.
+- In the demo, scores of simulated vessels say `SIMULATED`, or `SYNTHETIC` when made-up headlines count.
 - GDELT refuses most requests (429), so live news can be missing for hours. The dashboard then shows `gdelt: down`.
 - News severity is a rough keyword rule, and some articles are not about shipping.
 - With `DEMO_MODE=auto`, signals are live while the default vessels are simulated. Congestion at the Indian ports is simulated.
@@ -176,15 +203,17 @@ Docker Hub registry, docs.spring.io. Python versions came from endoflife.date.
 ## How to verify
 
 1. Run `start.bat` (Windows), `start.command` (Mac) or `./start.sh`. It ends with "all healthy" and opens the UI.
-2. http://localhost:4200 shows the map with 12 vessels and three green dots. Click a vessel: its details and track appear.
+2. http://localhost:4200 shows the map with 12 vessels and three green dots. Click a vessel: its details and track appear, with a score
+   after half a minute.
 3. http://localhost:8080/actuator/health shows `UP`, including `db`.
 4. Run start again: it finishes in seconds and recreates nothing.
-5. `docker compose stop ml`: the UI shows ml as down and backend stays up. Start brings ml back.
+5. `docker compose stop ml`: the UI shows ml as down. Within 2 minutes the vessel panel says `RULE_FALLBACK`. `docker compose start ml`:
+   within 2 minutes it says `RULE` again.
 6. `docker compose exec db psql -U shipradar -d shipradar -c "select count(*) from port"` returns 12.
 7. `select count(*) from vessel_position` grows every 4 seconds, also without internet access.
 8. For live data set `AIS_PROVIDER=digitraffic` in `.env` and run start: over 100 vessels within 2 minutes.
 9. `curl -N http://localhost:8080/api/v1/stream/vessels` prints events. Swagger lists 13 paths.
 10. stop removes the containers and keeps the data. reset asks first, then deletes the data and starts again.
 
-Tests and lint: see "Tests" in the [README](../README.md). Expected: ml 1, backend 119 and web 45 tests pass, and contract
+Tests and lint: see "Tests" in the [README](../README.md). Expected: ml 76, backend 252 and web 54 tests pass, and contract
 lint exits with code 0.

@@ -6,4 +6,4 @@ name of its source. Origin, licence and credits: [DATA_SOURCES.md](../../docs/DA
 - `open-meteo.json`, `gdacs.json`, `portwatch.json`: recorded, `REPLAY`
 - `gdelt.json`: made up, `SYNTHETIC`
 
-The shared cases that keep the Python and Java rule scorers equal will be here too.
+The shared cases that keep the Python and Java rule scorers equal are in `contracts/test-vectors`.

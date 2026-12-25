@@ -33,6 +33,7 @@ Checked against the live service on 2026-12-25. Docs: [marine traffic](https://w
   per minute. We wait at least 15 seconds between connection attempts, and up to 5 minutes after repeated failures.
 - **Port calls v1** will be removed after 2027-07-01. `/api/port-call/v2/visits` is the pilot successor.
 - **Names of ship masters** in port calls are removed before storing.
+- **Anomaly model** in `ml/models/anomaly`: trained on 45 minutes of recorded positions. Only the model is in Git, not the recording.
 - **Volume:** about 28 positions per second, which is about 1.3 GB for the 48 hours we keep.
 
 Field handling:
@@ -55,6 +56,11 @@ instead would have moved 317 of them about a year ahead.
 - `sim_routes.json`: made by `ml/training/make_sim_routes.py` with [searoute](https://pypi.org/project/searoute/) 1.7.1
   (Apache-2.0). Not for navigation.
 - `recorded-*.jsonl`: written when `RECORD_REPLAY=true`. Git ignores them.
+
+### Sea routes
+
+`sea_route`: 192 shipping lanes from the demo ports and from Suez, Rotterdam, Shanghai, Cape Town and Fremantle to the demo ports, made by
+`ml/training/make_sea_routes.py` with searoute 1.7.1 (Apache-2.0). Not for navigation.
 
 ### Datalastic
 
@@ -122,6 +128,11 @@ the newest days are provisional, so the web app shows "As of".
 real among the vessels within 50 km, so ports in India are `SIMULATED` in the demo. Ports without any vessel nearby in the last
 24 hours have no signal. `port_congestion_daily` keeps the highest count of each day (`ais`) and the port calls of PortWatch
 (`portwatch`) in separate rows.
+
+**Simulated incidents.** While the simulator runs, backend adds six made-up signals (`simulated-incidents`): a storm, a cyclone, a closure
+and news at Bab el-Mandeb, and a storm and a smaller cyclone off Nhava Sheva. They are marked `SIMULATED`, their titles start with
+"[Simulated]", and they count only for simulated vessels. The made-up closure replaces the live value of Bab el-Mandeb on the map and
+the Ports page, with a badge.
 
 ### Files in data/fixtures
 

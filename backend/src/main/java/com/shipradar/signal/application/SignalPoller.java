@@ -34,6 +34,7 @@ class SignalPoller {
 
     private final List<SignalProvider> providers;
     private final CongestionService congestion;
+    private final SimulatedIncidents incidents;
     private final SignalStore store;
     private final DataSourceStatusPort status;
     private final TransactionTemplate transaction;
@@ -43,11 +44,12 @@ class SignalPoller {
     private final List<Thread> threads = new ArrayList<>();
     private volatile boolean stopping;
 
-    SignalPoller(List<SignalProvider> providers, CongestionService congestion, SignalStore store,
-            DataSourceStatusPort status, TransactionTemplate transaction, SignalProperties properties,
-            SystemProperties system, JsonMapper json) {
+    SignalPoller(List<SignalProvider> providers, CongestionService congestion, SimulatedIncidents incidents,
+            SignalStore store, DataSourceStatusPort status, TransactionTemplate transaction,
+            SignalProperties properties, SystemProperties system, JsonMapper json) {
         this.providers = providers;
         this.congestion = congestion;
+        this.incidents = incidents;
         this.store = store;
         this.status = status;
         this.transaction = transaction;
@@ -66,6 +68,9 @@ class SignalPoller {
             startThread(provider.name(), provider.interval(), !offline, () -> batch(provider));
         }
         startThread(CongestionService.SOURCE, CongestionService.INTERVAL, false, congestion::measure);
+        if (incidents.active()) {
+            startThread(SimulatedIncidents.SOURCE, SimulatedIncidents.INTERVAL, false, incidents::create);
+        }
     }
 
     @PreDestroy

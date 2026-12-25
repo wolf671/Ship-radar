@@ -40,7 +40,7 @@ Do not add Kafka or TimescaleDB.
 - Every record carries `data_origin`, one of:
   `LIVE_DIGITRAFFIC`, `LIVE_OTHER`, `REPLAY`, `SIMULATED`, `SYNTHETIC`, `PAID_TRIAL`.
 - Database: NOT NULL with a CHECK constraint, no default. Backend JSON: `dataOrigin`.
-- Reference data (`port`, `anchorage`, `chokepoint`) has a `source` column instead of `data_origin`.
+- Reference data (`port`, `anchorage`, `chokepoint`, `sea_route`) has a `source` column instead of `data_origin`.
 - `LIVE_OTHER` is live data from any other provider. Those records also store the provider name,
   so tables without a provider column do not allow it.
 - A derived record (score, alert) takes the least-real origin among its inputs. See `docs/ARCHITECTURE.md`.
@@ -84,6 +84,8 @@ Do not add Kafka or TimescaleDB.
 - `contracts/ml-api.yaml` (snake_case) and `contracts/backend-api.yaml` (camelCase) are the source of truth.
 - Change the contract first, then the code on both sides, in the same slice.
 - `ContractTest` compares the backend contract with the running API. Mark what is not built yet with `x-planned: true`.
+- Risk rules exist in ml (`rules.py`) and backend (`JavaRuleScorer`). Change both, `docs/RISK_MODEL.md` and
+  `contracts/test-vectors/` together. Weights are design choices, not validated.
 - List vessels through the view `v_vessel_latest`. Never read `vessel_position` without a time limit.
 
 ## Security

@@ -37,6 +37,10 @@ import { RiskBadge } from '../../shared/ui/risk-badge';
             <th mat-header-cell *matHeaderCellDef>Origin</th>
             <td mat-cell *matCellDef="let v"><app-origin-badge [origin]="v.risk.dataOrigin" /></td>
           </ng-container>
+          <ng-container matColumnDef="scorer">
+            <th mat-header-cell *matHeaderCellDef>Scored by</th>
+            <td mat-cell *matCellDef="let v">{{ v.risk.scorer }}, {{ v.risk.modelVersion }}</td>
+          </ng-container>
           <tr mat-header-row *matHeaderRowDef="columns"></tr>
           <tr mat-row *matRowDef="let row; columns: columns"></tr>
         </table>
@@ -54,5 +58,5 @@ import { RiskBadge } from '../../shared/ui/risk-badge';
 })
 export class RiskPage {
   protected readonly top = inject(ApiClient).topRisk();
-  protected readonly columns = ['name', 'score', 'level', 'reason', 'origin'];
+  protected readonly columns = ['name', 'score', 'level', 'reason', 'scorer', 'origin'];
 }

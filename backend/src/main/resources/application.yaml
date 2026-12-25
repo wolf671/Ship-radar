@@ -38,6 +38,12 @@ shipradar:
   ml:
     base-url: ${ML_BASE_URL:http://localhost:8000}
     health-timeout: 2s
+  risk:
+    enabled: true
+    connect-timeout: 1s
+    read-timeout: 3s
+    retry-delay: 200ms
+    open-for: 30s
   signals:
     enabled: true
     fixture-dir: ${FIXTURE_DIR:../data/fixtures}

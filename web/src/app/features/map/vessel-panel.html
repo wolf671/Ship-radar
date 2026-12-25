@@ -15,6 +15,25 @@
         <app-origin-badge [origin]="risk.dataOrigin" />
       </p>
       <p class="reason">{{ risk.topReason }}</p>
+      <h3 id="parts">What adds to the score</h3>
+      <ul class="parts" aria-labelledby="parts">
+        @for (part of parts(); track part.name) {
+          <li>
+            <span>{{ part.name }}</span>
+            <span class="bar" aria-hidden="true"><span [style.width.%]="part.width"></span></span>
+            <span class="points">{{ part.points.toFixed(1) }}</span>
+          </li>
+        }
+      </ul>
+      @if (risk.anomalyFlag) {
+        <h3 id="unusual">Unusual behaviour (not part of the score)</h3>
+        <ul class="anomalies" aria-labelledby="unusual">
+          @for (reason of risk.anomalyReasons; track $index) {
+            <li>{{ reason }}</li>
+          }
+        </ul>
+      }
+      <p class="note">Scored by {{ risk.scorer }}, model {{ risk.modelVersion }}</p>
     } @else {
       <p class="unscored"><app-risk-badge [level]="null" /> Not scored yet</p>
     }

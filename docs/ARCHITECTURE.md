@@ -1,7 +1,7 @@
 # Architecture
 
-Status: the services, the startup scripts, the database, AIS ingest, the REST API, the live stream and the map exist.
-Scoring is still design only; see [PROGRESS.md](PROGRESS.md).
+Status: everything up to scoring exists. Predicted ETAs, explanations, news tagging and questions are still design only; see
+[PROGRESS.md](PROGRESS.md).
 
 ## Services
 
@@ -97,8 +97,9 @@ time is unknown. A voyage becomes `UNKNOWN` when the destination changes before 
 
 **Simulator:** vessels move `SIM_SPEEDUP` times faster than the speed they report, so use the reported `sog`, not the
 distance between two positions, for anything about speed. Incidents: a slowdown to 3 knots near Bab el-Mandeb, three
-vessels waiting off Nhava Sheva, and a 40-minute AIS gap every 2 hours. It fills in the last 2 hours and 42 minutes at
-the start, so all of them are visible at once.
+vessels waiting off Nhava Sheva, and a 40-minute AIS gap every 2 hours. It fills in the last 6 hours at the start, so all of
+them are visible at once and a slowdown has a mean speed to compare with. `SimulatedIncidents` adds made-up signals (storm,
+cyclone, closure, news) at both places. They are marked `SIMULATED` and count only for simulated vessels.
 
 ## Running locally
 
@@ -120,6 +121,17 @@ the start, so all of them are visible at once.
 - **`SignalHttp`** is the only way out: timeouts, retries, a size limit, and an exception when `DEMO_MODE=offline`.
 - **Validity:** a signal counts until `valid_to`. A run that lists every current event ends the ones that are gone. Any run
   ends signals of the other mode, so recorded and live data of one source are never valid together.
+
+## Scoring
+
+`com.shipradar.risk`. The formula, the anomaly rules and their limits: [RISK_MODEL.md](RISK_MODEL.md).
+
+1. `ScoringJob` runs every 60 seconds. `JdbcFeatureBuilder` collects the features of all active vessels with one query. 614 vessels
+   with 622,000 positions in 6 hours took about 3 seconds.
+2. `MlScoringClient` sends them to ml in groups of 1,000, with the weights from `app_config`. An answer with a wrong vessel, count, level
+   or range is refused as a whole.
+3. When ml gives no usable answer, `JavaRuleScorer` scores that group.
+4. `JdbcRiskStore` stores the scores. `StreamPublisher` finds them within 2 seconds. Scores older than 7 days are deleted every hour.
 
 ## REST API and live stream
 
@@ -176,11 +188,14 @@ ml is an enhancement, never a requirement: the map, the stream and the scores ke
 | `RULE` | ml | ml is healthy but has no trained model loaded, so it used its rules |
 | `RULE_FALLBACK` | backend | ml timed out, failed or returned an invalid body, so backend used its local rules |
 
-- Calls to ml have short timeouts. After repeated failures, backend stops calling for a cooling-off period, then tries again.
-- A fallback score has `delay_hours`, `eta_hours` or anomaly fields only where the rules can supply them, otherwise null or false.
+- Calls to ml have 1 second to connect and 3 to answer, and one retry after a timeout or a server error. After 3 failures in a row
+  backend stops calling for 30 seconds, then lets one call try. ml gives up after its own timeout, which is shorter.
+- With one run per minute, scores come from ml again at the first or second run after it is back.
+- A fallback score has the anomaly rules, but not the anomaly model. `eta_hours` and `delay_hours` are null for every scorer so far.
 - The UI shows which scorer was used, and `GET /api/v1/system/status` reports ml as down.
 - Explanations, news tagging and questions have no fallback. They return 503 as a `ProblemDetail`.
-- The rules exist twice (Python and Java). A shared fixture in `data/fixtures` must give the same scores in both test suites.
+- The rules exist twice (Python and Java). Both test suites check the same cases in
+  `contracts/test-vectors`.
 
 ## data_origin rules
 
@@ -203,7 +218,7 @@ ml is an enhancement, never a requirement: the map, the stream and the scores ke
 5. A model trained on synthetic data says so in `GET /v1/model/info` (`training_data_origins`).
 6. A `LIVE_OTHER` record also stores the provider name in its own column, so the source can be credited and traced.
    Tables without such a column (`vessel`, `vessel_position`, `voyage`, `risk_score`, `model_registry`) do not allow it.
-7. Reference data (`port`, `anchorage`, `chokepoint`) has a `source` column instead. Operational tables (`app_config`,
+7. Reference data (`port`, `anchorage`, `chokepoint`, `sea_route`) has a `source` column instead. Operational tables (`app_config`,
    `data_source_status`, `audit_log`) have neither.
 
 ## Database

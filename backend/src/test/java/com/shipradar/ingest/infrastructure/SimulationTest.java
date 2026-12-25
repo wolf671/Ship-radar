@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -66,6 +67,18 @@ class SimulationTest {
         assertThat(slow).hasSizeGreaterThan(20).hasSizeLessThan(track.size());
         assertThat(slow).allSatisfy(p -> assertThat(
                 SeaRoute.distance(new double[] {p.lon(), p.lat()}, new double[] {43.3, 12.7})).isLessThan(45));
+
+        // Every minute of a slowdown counts as one, whenever the simulator starts
+        for (int start = 0; start < 120; start++) {
+            Instant now = NOW.plus(Duration.ofMinutes(start));
+            double sog = simulation.position(ship(Simulation.Behaviour.SLOW_DOWN), now).orElseThrow().sog();
+            if (sog < 4) {
+                double mean = IntStream.range(0, 360).mapToDouble(minutes -> simulation.position(
+                        ship(Simulation.Behaviour.SLOW_DOWN), now.minus(Duration.ofMinutes(minutes))).orElseThrow().sog())
+                        .average().orElseThrow();
+                assertThat(1 - sog / mean).as("after %d minutes", start).isGreaterThan(0.5);
+            }
+        }
     }
 
     @Test
