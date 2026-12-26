@@ -7,7 +7,7 @@ export interface Region {
   bounds: [number, number, number, number];
 }
 
-export const BALTIC: Region = { name: 'Baltic live', bounds: [15, 53.5, 31, 66] };
+export const BALTIC: Region = { name: 'Baltic', bounds: [15, 53.5, 31, 66] };
 export const INDIA: Region = { name: 'India demo', bounds: [32, -2, 105, 31] };
 export const REGIONS = [BALTIC, INDIA];
 

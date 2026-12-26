@@ -24,6 +24,7 @@ data/replay/recorded-*.jsonl
 
 # Logs, IDE, OS
 *.log
+logs/
 .idea/
 .vscode/
 *.iml

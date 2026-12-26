@@ -1,0 +1,67 @@
+# Used by check-all.ps1 and check-all.sh. Every check works on a copy of the project inside its container.
+name: ship-risk-radar-check
+
+x-repo: &repo ..:/repo:ro
+
+services:
+  backend:
+    image: eclipse-temurin:25-jdk
+    # The tests start PostGIS in a container of its own
+    environment:
+      TESTCONTAINERS_HOST_OVERRIDE: host.docker.internal
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes: [*repo, "m2:/root/.m2", "/var/run/docker.sock:/var/run/docker.sock"]
+    command:
+      - bash
+      - -ec
+      - |
+        mkdir /w && cd /repo && tar cf - --exclude=backend/target backend contracts data docs | tar xf - -C /w
+        cd /w/backend && sh mvnw -B -ntp verify
+
+  ml:
+    build:
+      dockerfile_inline: |
+        FROM python:3.13-slim
+        COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /usr/local/bin/uv
+        RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 git && rm -rf /var/lib/apt/lists/*
+        RUN git config --global --add safe.directory '*'
+    environment:
+      UV_PROJECT_ENVIRONMENT: /uv/env
+      UV_CACHE_DIR: /uv/cache
+      UV_LINK_MODE: copy
+      UV_PYTHON_DOWNLOADS: never
+    volumes: [*repo, "uv:/uv"]
+    command:
+      - bash
+      - -ec
+      - |
+        mkdir /w && cd /repo && tar cf - --exclude=ml/.venv .git ml contracts docs backend/src/main/resources | tar xf - -C /w
+        cd /w/ml && uv run ruff check . && uv run ruff format --check . && uv run --group training pytest -q
+
+  web:
+    image: node:24-slim
+    environment:
+      NG_CLI_ANALYTICS: "false"
+    volumes: [*repo, "npm:/root/.npm"]
+    command:
+      - bash
+      - -ec
+      - |
+        mkdir /w && cd /repo && tar cf - --exclude=web/node_modules --exclude=web/dist --exclude=web/.angular web contracts | tar xf - -C /w
+        cd /w/web && npm ci --no-audit --no-fund --loglevel=error && npm run lint && npm test -- --watch=false && npm run build
+
+  contracts:
+    image: node:24-slim
+    volumes: [*repo, "npm:/root/.npm"]
+    command: npx -y @redocly/cli@2.99.0 lint /repo/contracts/ml-api.yaml /repo/contracts/backend-api.yaml
+
+  # Every commit of the Git history
+  secrets:
+    image: ghcr.io/gitleaks/gitleaks:v8.30.1
+    volumes: [*repo]
+    command: git /repo --redact --no-banner --verbose
+
+volumes:
+  m2:
+  uv:
+  npm:

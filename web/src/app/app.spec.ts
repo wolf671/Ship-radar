@@ -1,11 +1,15 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './app';
 import { routes } from './app.routes';
 import { DataOrigin } from './core/api/models';
+import { MapView } from './features/map/map-view';
+import { INDIA } from './features/map/regions';
+import { ORIGIN_LABELS } from './shared/ui/origin-badge';
 import { FakeEventSource, summary } from './testing/fakes';
 
 describe('App', () => {
@@ -67,6 +71,54 @@ describe('App', () => {
       expect(text()).toContain('SHIP 1');
     });
     expect(text()).not.toContain('DEMO MODE');
+  });
+
+  it('says once that a vessel turned HIGH, with its origin', async () => {
+    await start('/vessels', 'SIMULATED');
+    FakeEventSource.latest.send('alert', {
+      id: 7,
+      mmsi: 1,
+      ts: '2026-12-26T10:00:00Z',
+      riskLevel: 'HIGH',
+      message: 'Storm near the vessel',
+      dataOrigin: 'SIMULATED',
+    });
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(text()).toContain('High risk: SHIP 1 Storm near the vessel SIMULATED');
+    });
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector('.alert a')!.getAttribute('href')).toBe('/?mmsi=1');
+    page.querySelector<HTMLButtonElement>('.alert button')!.click();
+    fixture.detectChanges();
+    expect(text()).not.toContain('High risk:');
+  });
+
+  it('starts the offline demo where its story happens, and follows a link to another vessel', async () => {
+    await start('/', 'REPLAY');
+    const map = fixture.debugElement.query(By.directive(MapView)).componentInstance as MapView;
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(map.viewport()).toEqual({ bounds: INDIA.bounds });
+    });
+    await TestBed.inject(Router).navigateByUrl('/?mmsi=1');
+    fixture.detectChanges();
+    expect(map.viewport()).toEqual({ center: [65, 5], zoom: 7 });
+
+    // A click on the map does not move it
+    map.vesselClick.emit(2);
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/?mmsi=2'));
+    fixture.detectChanges();
+    expect(map.viewport()).toEqual({ center: [65, 5], zoom: 7 });
+  });
+
+  it('explains every origin on the About page', async () => {
+    await start('/about', 'SIMULATED');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      for (const origin of Object.keys(ORIGIN_LABELS)) expect(text()).toContain(origin);
+    });
+    expect(text()).toContain('Not for navigation');
   });
 
   it('opens the vessel from the address, and explains a browser without WebGL', async () => {

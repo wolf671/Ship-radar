@@ -117,5 +117,6 @@ Run a line only once its project exists. Independent lines can run in parallel.
 npx @redocly/cli lint contracts/*.yaml
 cd backend && ./mvnw verify
 cd ml && uv run ruff check . && uv run ruff format --check . && uv run pytest
-cd web && npm run build && npm test -- --watch=false
+cd web && npm run lint && npm run build && npm test -- --watch=false
 ```
+`scripts/check-all.ps1` and `scripts/check-all.sh` run all of them and a secret scan, in Docker. Change both together.

@@ -1,6 +1,7 @@
 package com.shipradar.signal.application;
 
 import com.shipradar.audit.application.Actor;
+import com.shipradar.ingest.application.DemoTimeline;
 import com.shipradar.system.application.DataSourceStatusPort;
 import com.shipradar.system.application.SystemProperties;
 import jakarta.annotation.PreDestroy;
@@ -14,6 +15,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
@@ -73,6 +75,14 @@ class SignalPoller {
         if (incidents.active()) {
             startThread(SimulatedIncidents.SOURCE, SimulatedIncidents.INTERVAL, false, incidents::create);
         }
+    }
+
+    /** Before the scores, which use the result. */
+    @EventListener
+    @Order(1)
+    void onDemo(DemoTimeline.Reached event) {
+        run(CongestionService.SOURCE, congestion::measure);
+        run(SimulatedIncidents.SOURCE, incidents::create);
     }
 
     @PreDestroy

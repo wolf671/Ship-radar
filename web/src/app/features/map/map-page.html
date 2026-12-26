@@ -8,7 +8,7 @@
   [viewport]="viewport()"
   [allowOnline]="allowOnline()"
   (vesselClick)="select($event)"
-  (online)="online.set($event)"
+  (onlineChange)="online.set($event)"
 />
 <div class="top">
   <app-filter-bar

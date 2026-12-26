@@ -1,6 +1,15 @@
 # Security
 
-What protects the parts that use an LLM or run generated SQL. There is no login: keep all services bound to localhost.
+What protects the app, above all the parts that use an LLM or run generated SQL. There is no login: keep all services bound to localhost.
+
+## Checked by tests
+
+| Point | Test |
+|---|---|
+| No secrets in any commit | gitleaks in `scripts/check-all` |
+| Actuator shows only health and the version | `ShipRadarApplicationTest` |
+| No CORS, except for `http://localhost:4200` in the profile `dev`, which no container uses | `ShipRadarApplicationTest`, `DevCorsConfigurationTest` |
+| `app_readonly`, `bi_reader` and `ml_reader` can only read, in all schemas | `ShipRadarApplicationTest`, `ReadOnlyReportingDatabaseTest` |
 
 ## API key
 

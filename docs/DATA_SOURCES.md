@@ -140,6 +140,10 @@ and news at Bab el-Mandeb, and a storm and a smaller cyclone off Nhava Sheva. Th
 "[Simulated]", and they count only for simulated vessels. The made-up closure replaces the live value of Bab el-Mandeb on the map and
 the Ports page, with a badge.
 
+**The story of the offline demo.** With `DEMO_MODE=offline` and the simulator, these incidents wait for their minute in
+`data/replay/demo_timeline.json`, counted from the start of backend: the strait at minute 1, the queue at minute 3 (without the made-up storm off Nhava
+Sheva), and a storm and a cyclone near Colombo at minute 5. See [DEMO_SCRIPT.md](DEMO_SCRIPT.md).
+
 ### Files in data/fixtures
 
 `open-meteo.json`, `gdacs.json` and `portwatch.json` are real answers of 2026-12-25, shortened, and marked `REPLAY`. The headlines in

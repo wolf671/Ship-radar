@@ -8,6 +8,9 @@ spring:
     hikari:
       # Requests fail after 5 seconds without a database, instead of hanging for 30
       connection-timeout: 5000
+      data-source-properties:
+        # Compiling the scoring query took 1.5 seconds, running it takes 0.3
+        options: -c jit=off
   liquibase:
     contexts: "${LIQUIBASE_CONTEXTS:default,demo}"
   jpa:
@@ -21,13 +24,23 @@ spring:
         size: 4
 
 management:
+  info:
+    env:
+      enabled: true
   endpoints:
     web:
       exposure:
-        include: health
+        # Nothing else: the other endpoints show settings and memory
+        include: health, info
   endpoint:
     health:
       show-components: always
+
+# Shown by /actuator/info. Maven fills in the version
+info:
+  app:
+    name: ship-risk-radar
+    version: "@project.version@"
 
 springdoc:
   default-produces-media-type: application/json

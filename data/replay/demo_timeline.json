@@ -1,0 +1,20 @@
+{
+  "about": "What happens in the offline demo, in minutes after backend is ready. Everything here is made up: SIMULATED.",
+  "events": [
+    {
+      "minute": 1,
+      "trigger": "STRAIT_SLOWDOWN",
+      "description": "SIM NORDIC LIGHT slows from normal speed to 3 knots at Bab el-Mandeb, in a storm that closes the strait. It turns HIGH"
+    },
+    {
+      "minute": 3,
+      "trigger": "PORT_QUEUE",
+      "description": "Three vessels arrive off Nhava Sheva (INNSA) and drop anchor. The queue there fills up"
+    },
+    {
+      "minute": 5,
+      "trigger": "CYCLONE",
+      "description": "Tropical cyclone near Colombo, in the way of all vessels that go there"
+    }
+  ]
+}

@@ -2,6 +2,29 @@
 
 ## Done
 
+**Version 1.0.0. Phase 11: hardening and demo (2026-12-26).** An offline demo with a script, better start scripts, one command for all checks. See
+[DEMO_SCRIPT.md](DEMO_SCRIPT.md).
+
+**Not verified: the demo with Wi-Fi really switched off.** It ran in containers without any network route out, but this computer stayed online. To
+check: run start once, switch Wi-Fi off, run `start.bat --offline`, and watch the map for six minutes.
+
+- Offline demo: slowdown at minute 1 (LOW to HIGH, 74), queue at Nhava Sheva at minute 3 (congestion 100%), cyclone near Colombo at minute 5. Signals
+  and scores are calculated again right after each event.
+- Start times, measured here: first start of a fresh copy with nothing cached 238 s, plus 60 s for the database
+  image, measured on its own because it was already here. Second start 37 s, after stop 69 s, `--offline` 35 to 43 s.
+- Start scripts: `--offline`, `--live`, colours, logs. Each error message was provoked: unknown option, Docker missing, daemon off (`start.sh` only),
+  port busy, disk full, download failed, build failed.
+- Security: no secret in 12 commits or the files. Tests now fix what actuator shows, CORS and the rights of the three read-only roles.
+- Speed with 874 live ships, 265,000 positions and 36,000 scores, in ms: live positions 3, new scores 2, ship list 6, track 1, scoring 1,815.
+  Scoring spent 1,500 of that on JIT compilation, which is now off: about 0.3 seconds, once a minute.
+- Old data: a position of 49 hours and a score of 8 days ago were deleted by the running jobs. The stream sends only ships that changed.
+- Every page was checked for badges in the offline demo.
+
+Differences from the phase brief:
+- The cyclone is not called a GDACS alert, because it is made up. It is marked "[Simulated]" like the other incidents.
+- `--offline` starts the images that exist, because a new build can need internet. It has its own database, emptied at every start.
+- check-all runs in Docker, so that nothing else must be installed.
+
 **Predicted against actual arrivals (2026-12-26).** A check of the arrival model on the dashboard. See "Predicted arrival" in [RISK_MODEL.md](RISK_MODEL.md).
 
 **Not verified: a real arrival.** No live ship with a prediction has arrived here yet, so "Real ships" is empty. The live path is only tested with
@@ -199,8 +222,10 @@ Differences from the phase brief:
 
 ## Next (proposed order)
 
-1. Try the LLM features with a real key, and `bi_reader` in Power BI Desktop.
-2. Train the ETA model on real arrivals, after about 10 days with `AIS_PROVIDER=digitraffic`.
+1. Run the demo once with Wi-Fi switched off, on the computer that will be used.
+2. Choose a project licence, and push to GitHub so that the workflow runs.
+3. Try the LLM features with a real key, and `bi_reader` in Power BI Desktop.
+4. Train the ETA model on real arrivals, after about 10 days with `AIS_PROVIDER=digitraffic`.
 
 ## Versions (checked 2026-12-25)
 
@@ -225,6 +250,8 @@ Differences from the phase brief:
 | Vitest | 5.x | 5.1.2 | Angular accepts 4.0.8+ or 5 |
 | MapLibre GL JS | 6.x, `web/package-lock.json` | 6.23.1 | BSD-3-Clause. ES modules only, needs WebGL 2 |
 | ECharts, ngx-echarts | `web/package-lock.json` | 6.1.0, 22.0.0 | Apache-2.0, MIT. ngx-echarts needs Angular 22 and ECharts 5 or later |
+| ESLint, angular-eslint | `web/package-lock.json` | 10.17.0, 22.9.0 | Only for `npm run lint` |
+| gitleaks | v8.30.1 | v8.30.1 | MIT. Only in check-all |
 | Metabase (optional) | v0.66.3.4 | v0.66.3.4 | Open source edition, AGPL. 866 MB download |
 | Node | 24.15 or later in the 24 line | 24.24.0 | Angular CLI needs `^22.22.3`, `^24.15.0` or `>=26` |
 | WireMock (tests) | 3.13.3 standalone | 3.13.3, 4.0.0 is still a beta | |
@@ -245,6 +272,8 @@ Docker Hub registry, docs.spring.io. Python versions came from endoflife.date.
 **Not tested:**
 - [ ] Power BI Desktop with `bi_reader`, and `reset` with Metabase running. The command that reset uses was tested on a temporary stack.
 - [ ] Explanations, news tags and SQL from the real Claude, and what they cost.
+- [ ] The GitHub workflow: there is no remote repository yet.
+- [ ] Starting Docker Desktop from `start.bat` when it is off: tested in phase 1, not again.
 - [ ] The scripts on a real Mac, including the arm64 database image, and on Linux. `start.sh`, `stop.sh`, `reset.sh` and
   `start.command` were run in Git Bash on Windows only.
 - [ ] The manual (no Docker) steps in the README.
@@ -276,7 +305,10 @@ Docker Hub registry, docs.spring.io. Python versions came from endoflife.date.
   The short limit is the likely cause.
 - At country level a vessel moves less than a pixel in 10 seconds:
   zoom in, or set `SIM_SPEEDUP=60` for a demo.
-- The web app does not show `alert` events yet.
+- The red message shows only the newest alert, and only to pages that were open when the ship turned HIGH.
+- `--offline` replaces the running app, so live data is not collected until you run start again.
+- reset can leave the volume `demo-data` behind. It holds only made-up and recorded data, and `--offline` empties it at every start.
+- The search for secrets in check-all covers commits, not files that are not committed yet.
 - The web app loads at most 2,000 vessels.
 - On a phone, the filters and the vessel panel cover most of the map.
 - Digitraffic also sends rescue aircraft (MMSI 111...), which appear as vessels with speeds near 100 knots.
@@ -322,5 +354,6 @@ Docker Hub registry, docs.spring.io. Python versions came from endoflife.date.
 11. http://localhost:4200/dashboard: click a port in the first chart, then a ship in the list. Its panel opens on the map.
 12. stop removes the containers and keeps the data. reset asks first, then deletes the data and starts again.
 
-Tests and lint: see "Tests" in the [README](../README.md). Expected: ml 139, backend 489 and web 77 tests pass, and contract
-lint exits with code 0.
+13. `start.bat --offline`: a red message after about a minute. See [DEMO_SCRIPT.md](DEMO_SCRIPT.md).
+
+All tests and linters: `scripts\check-all.ps1`. Expected: five times "ok", with ml 139, backend 506 and web 80 tests.

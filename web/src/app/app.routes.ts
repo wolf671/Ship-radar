@@ -37,5 +37,10 @@ export const routes: Routes = [
     title: 'Ask | Ship Risk Radar',
     loadComponent: () => import('./features/ask/ask-page').then((m) => m.AskPage),
   },
+  {
+    path: 'about',
+    title: 'About | Ship Risk Radar',
+    loadComponent: () => import('./features/about/about-page').then((m) => m.AboutPage),
+  },
   { path: '**', redirectTo: '' },
 ];

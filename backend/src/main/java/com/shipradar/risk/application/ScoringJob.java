@@ -1,5 +1,6 @@
 package com.shipradar.risk.application;
 
+import com.shipradar.ingest.application.DemoTimeline;
 import com.shipradar.risk.application.FeatureBuilder.Candidate;
 import com.shipradar.risk.application.MlScorer.MlUnavailableException;
 import com.shipradar.risk.application.RiskStore.OriginatedScore;
@@ -14,6 +15,8 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.event.EventListener;
+import org.springframework.core.annotation.Order;
 import org.springframework.dao.DataAccessException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -52,7 +55,13 @@ class ScoringJob {
         }
     }
 
-    void run() {
+    @EventListener(DemoTimeline.Reached.class)
+    @Order(2)
+    void onDemo() {
+        scheduled();
+    }
+
+    synchronized void run() {
         List<Candidate> candidates = features.candidates();
         if (candidates.isEmpty()) {
             return;

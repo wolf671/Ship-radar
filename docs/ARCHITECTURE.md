@@ -109,6 +109,7 @@ cyclone, closure, news) at both places. They are marked `SIMULATED` and count on
 - backend does not wait for ml, because it must work without it.
 - web is nginx. It serves the Angular build and passes `/api/` to backend, so the browser sees one origin and needs no
   CORS. Buffering is off for `/api/v1/stream`. Only the `dev` profile allows `http://localhost:4200` through CORS.
+- `/actuator/info` shows the version. All other actuator endpoints are closed.
 - `/actuator/health` covers backend and db. ml is reported by `GET /api/v1/system/status` instead, so an ml outage never
   marks backend as unhealthy.
 
@@ -144,7 +145,8 @@ running API.
 - **Indexes** (`congestionIdx`, `riskIdx`) are the severity of the newest `signal_event` that is valid now.
 - **Errors** are problem details from `ApiExceptionHandler`. Unexpected ones are logged and hide their cause.
 - **Stream:** `StreamPublisher` collects changed vessels from `PositionsUpdated` and new rows in `risk_score`, and sends
-  them every 2 seconds. A vessel raises an alert when its new score is `HIGH` and its previous one was not.
+  them every 2 seconds. A vessel raises an alert when its new score is `HIGH` and its previous one was not. web shows the newest alert
+  on every page until it is closed.
 - **Clients:** `StreamHub` gives each client its own queue and virtual thread. When 16 events are waiting, that client is
   closed and the others are not affected. A closed browser is noticed at the second write after it left.
 

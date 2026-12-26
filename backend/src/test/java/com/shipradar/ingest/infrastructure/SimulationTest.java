@@ -128,6 +128,51 @@ class SimulationTest {
         assertThat(track(simulation, ship(Simulation.Behaviour.SAIL))).hasSize(120);
     }
 
+    @Test
+    void theStorySlowsTheVesselDownOnceBeforeTheStrait() {
+        Simulation demo = new Simulation(ROUTES, 10, 42, new Simulation.Story(NOW, NOW.plusSeconds(120)));
+        Simulation.Ship ship = ship(Simulation.Behaviour.SLOW_DOWN);
+        for (int minute = -360; minute < 0; minute++) {
+            assertThat(demo.position(ship, NOW.plusSeconds(60L * minute)).orElseThrow().sog()).isGreaterThan(11);
+        }
+        for (int minute = 0; minute < 240; minute++) {
+            assertThat(demo.position(ship, NOW.plusSeconds(60L * minute)).orElseThrow().sog()).isLessThan(4);
+        }
+        PositionReport slow = demo.position(ship, NOW).orElseThrow();
+        assertThat(SeaRoute.distance(new double[] {slow.lon(), slow.lat()}, new double[] {43.3, 12.7})).isBetween(10.0, 45.0);
+
+        // Even without the ETA model, 10 hours of delay give the points that the other causes at the strait leave open for HIGH
+        double knots = demo.position(ship, NOW.minusSeconds(60)).orElseThrow().sog();
+        SeaRoute line = ROUTES.get(ship.route()).line();
+        double hoursLeft = (line.length() - line.closestTo(12.7, 43.3) + 20) / 10 / knots;
+        double reported = Duration.between(NOW, demo.vessel(ship, NOW).reportedEta()).toMinutes() / 60.0;
+        assertThat(reported).isPositive();
+        assertThat(hoursLeft - reported).isBetween(10.0, 14.0);
+    }
+
+    @Test
+    void theStoryBringsThreeVesselsToTheAnchorage() {
+        Instant queue = NOW.plusSeconds(120);
+        Simulation demo = new Simulation(ROUTES, 10, 42, new Simulation.Story(NOW, queue));
+        for (Simulation.Ship ship : Simulation.FLEET.stream()
+                .filter(s -> s.behaviour() == Simulation.Behaviour.QUEUE).toList()) {
+            PositionReport last = demo.position(ship, queue.minusSeconds(364 * 60)).orElseThrow();
+            for (Instant at = queue.minusSeconds(360 * 60); at.isBefore(queue.plusSeconds(600)); at = at.plusSeconds(4)) {
+                PositionReport p = demo.position(ship, at).orElseThrow();
+                if (at.isBefore(queue.minusSeconds(60))) {
+                    assertThat(p.sog()).isGreaterThan(11);
+                } else if (!at.isBefore(queue)) {
+                    assertThat(p.sog()).isLessThan(0.5);
+                    assertThat(p.lon()).isBetween(72.70, 72.80);
+                    assertThat(p.lat()).isBetween(18.80, 18.90);
+                }
+                double sailed = SeaRoute.distance(new double[] {last.lon(), last.lat()}, new double[] {p.lon(), p.lat()});
+                assertThat(sailed).as("no jump at %s", at).isLessThan(at.equals(queue.minusSeconds(360 * 60)) ? 15 : 0.5);
+                last = p;
+            }
+        }
+    }
+
     private static Simulation.Ship ship(Simulation.Behaviour behaviour) {
         return Simulation.FLEET.stream().filter(ship -> ship.behaviour() == behaviour).findFirst().orElseThrow();
     }

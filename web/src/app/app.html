@@ -26,4 +26,16 @@
 @if (vessels.hasSimulated()) {
   <p class="demo" role="status"><strong>DEMO MODE</strong> Some vessels are simulated, not real.</p>
 }
+<div role="status">
+  @if (alert(); as a) {
+    <p class="alert">
+      <strong>High risk:</strong>&ngsp;
+      <a routerLink="/" [queryParams]="{ mmsi: a.mmsi }">{{ alertName() }}</a>&ngsp;
+      {{ a.message }}&ngsp;<app-origin-badge [origin]="a.dataOrigin" />
+      <button matIconButton aria-label="Close message" (click)="dismiss(a.id)">
+        <span aria-hidden="true">✕</span>
+      </button>
+    </p>
+  }
+</div>
 <main><router-outlet /></main>

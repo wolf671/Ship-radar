@@ -4,7 +4,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-26
+
 ### Added
+- Phase 11: an offline demo that tells the same story after every start: a ship turns HIGH at Bab el-Mandeb, a queue at Nhava Sheva, a cyclone near
+  Colombo. `data/replay/demo_timeline.json`, `docs/DEMO_SCRIPT.md`.
+- Start options `--offline`, with a demo database of its own, and `--live`. Colours, a log per start in `logs/`, and clear messages for a full disk
+  and failed downloads.
+- A message on every page when a ship turns HIGH, with a link that moves the map there.
+- Page "About": origins and badges, sources and licences, and what is not real.
+- `scripts/check-all`: all tests and linters and a search for secrets, in Docker. A GitHub workflow runs it. `npm run lint` with angular-eslint.
+- `/actuator/info` with the version.
 - Dashboard section "Predicted and actual arrivals": how far the arrival model and the crew were off, 3 to 24 hours before each arrival of the
   last 7 days. Real and simulated ships are never mixed. `GET /api/v1/reports/eta-accuracy`, view `v_eta_accuracy`.
 - Phase 10: dashboard with key figures, ships at risk by port, late ships per port that lead to the vessel panel, congestion per port, and average
@@ -58,6 +68,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `LIVE_OTHER` data origin for live data from providers other than Digitraffic.
 
 ### Changed
+- The backend switches off JIT in PostgreSQL: the scoring query took 1.8 seconds, now 0.3.
+- Signals in the web app are loaded every 15 seconds instead of every minute.
+- The region button "Baltic live" is now "Baltic", because it also shows replayed ships.
 - Backend contract 0.6.0. The `reporting` views have new column names, for example `ships_total` instead of `inbound_ships`.
 - stop and reset also cover the optional Metabase. reset deletes what was saved in it.
 - ml contract 0.4.0: `/v1/explain`, `/v1/news/tag` and `/v1/ask/sql` have final requests and answers, and fall back to templates instead of

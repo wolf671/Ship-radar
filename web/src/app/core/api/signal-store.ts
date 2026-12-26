@@ -1,9 +1,9 @@
 import { computed, DestroyRef, inject, Injectable } from '@angular/core';
 import { ApiClient } from './api-client';
 
-const RELOAD_MS = 60_000;
+const RELOAD_MS = 15_000;
 
-/** The current signals. Loads them again every minute once a page has asked for them. */
+/** The current signals. Loads them again every 15 seconds once a page has asked for them. */
 @Injectable({ providedIn: 'root' })
 export class SignalStore {
   private readonly resource = inject(ApiClient).activeSignals();

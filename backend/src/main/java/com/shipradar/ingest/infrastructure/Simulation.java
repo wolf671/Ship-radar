@@ -41,6 +41,19 @@ final class Simulation {
     /** Time the slow vessel lost before. Its crew never updated the ETA, so it shows a clear delay. */
     private static final double LOST_HOURS = 8;
 
+    /** Where the slow vessel of the demo story is when it slows down, before the strait. */
+    private static final double APPROACH_NM = 20;
+
+    /** The crew of the slow vessel promised too much. More than {@link #LOST_HOURS}, so that it turns HIGH without ml too. */
+    private static final double STORY_LOST_HOURS = 12;
+
+    /** The vessels of the demo story drop anchor this long after each other. */
+    private static final int ANCHOR_SECONDS = 15;
+
+    /** When the incidents of the offline demo happen. Without a story they repeat, or are always there. */
+    record Story(Instant slowdown, Instant queue) {
+    }
+
     enum Behaviour {
         SAIL, AIS_GAP, SLOW_DOWN, QUEUE
     }
@@ -75,8 +88,14 @@ final class Simulation {
     private final Map<String, Route> routes;
     private final int speedup;
     private final long seed;
+    private final Story story;
 
     Simulation(Map<String, Route> routes, int speedup, long seed) {
+        this(routes, speedup, seed, null);
+    }
+
+    /** @param story null without one */
+    Simulation(Map<String, Route> routes, int speedup, long seed, Story story) {
         for (Ship ship : FLEET) {
             if (!routes.containsKey(ship.route())) {
                 throw new IllegalArgumentException("sim_routes.json has no route " + ship.route());
@@ -85,6 +104,7 @@ final class Simulation {
         this.routes = Map.copyOf(routes);
         this.speedup = speedup;
         this.seed = seed;
+        this.story = story;
     }
 
     /** Empty while the vessel sends nothing. */
@@ -112,8 +132,8 @@ final class Simulation {
     private State state(Ship ship, Instant at) {
         return switch (ship.behaviour()) {
             case SAIL, AIS_GAP -> sailing(ship, at);
-            case SLOW_DOWN -> slowingDown(ship, at);
-            case QUEUE -> queueing(ship, at);
+            case SLOW_DOWN -> story == null ? slowingDown(ship, at) : slowingDownOnce(ship, at);
+            case QUEUE -> story == null ? queueing(ship, at) : arriving(ship, at);
         };
     }
 
@@ -159,6 +179,33 @@ final class Simulation {
         return new State(NHAVA_SHEVA_ANCHORAGE[0] + random.nextDouble(-0.03, 0.03),
                 NHAVA_SHEVA_ANCHORAGE[1] + random.nextDouble(-0.03, 0.03), 0, random.nextDouble(0, 360), 1, "JNPT",
                 at.truncatedTo(ChronoUnit.DAYS));
+    }
+
+    /** At normal speed until the story slows it down before the strait. It then stays slow. */
+    private State slowingDownOnce(Ship ship, Instant at) {
+        Route route = routes.get(ship.route());
+        double knots = random(ship, 0).nextDouble(12, 17);
+        double start = route.line().closestTo(BAB_EL_MANDEB[0], BAB_EL_MANDEB[1]) - APPROACH_NM;
+        double since = hours(at) - hours(story.slowdown());
+        double now = since < 0 ? knots : SLOW_KNOTS;
+        SeaRoute.Place place = route.line().at(start + since * now * speedup);
+        double plannedHours = (route.line().length() - start) / (knots * speedup) - STORY_LOST_HOURS;
+        return new State(place.lat(), place.lon(), now, place.bearing(), 0, route.destination(),
+                minute(story.slowdown().plusMillis((long) (plannedHours * 3_600_000))));
+    }
+
+    /** On the way to the anchorage off Nhava Sheva, and at anchor there from the moment of the story on. */
+    private State arriving(Ship ship, Instant at) {
+        Route route = routes.get(ship.route());
+        Random random = random(ship, 0);
+        double north = random.nextDouble(-0.03, 0.03);
+        double east = random.nextDouble(-0.03, 0.03);
+        double knots = random.nextDouble(12, 17);
+        Instant arrival = story.queue().minusSeconds((long) ANCHOR_SECONDS * (ship.mmsi() % 3));
+        double toGo = Math.max(0, hours(arrival) - hours(at));
+        SeaRoute.Place place = route.line().at(route.line().length() - toGo * knots * speedup);
+        return new State(place.lat() + north, place.lon() + east, toGo > 0 ? knots : 0, place.bearing(), toGo > 0 ? 0 : 1,
+                "JNPT", minute(arrival));
     }
 
     private Random random(Ship ship, long salt) {

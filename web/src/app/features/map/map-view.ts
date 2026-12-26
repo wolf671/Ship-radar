@@ -84,7 +84,7 @@ export class MapView {
   readonly allowOnline = input(false);
 
   readonly vesselClick = output<number>();
-  readonly online = output<boolean>();
+  readonly onlineChange = output<boolean>();
 
   protected readonly unsupported = signal(false);
 
@@ -170,7 +170,7 @@ export class MapView {
     const style = await loadOnlineStyle(this.config());
     if (this.destroyed) return;
     if (style) this.map()?.setStyle(style, { diff: false });
-    this.online.emit(style !== null);
+    this.onlineChange.emit(style !== null);
   }
 
   private addOverlay(map: MapLibre): void {

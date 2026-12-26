@@ -10,7 +10,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     volumes:
       # PostgreSQL 18 images keep data in a versioned folder below this path
-      - db-data:/var/lib/postgresql
+      # start --offline uses demo-data, so that the demo never touches the real database
+      - ${DB_VOLUME:-db-data}:/var/lib/postgresql
     ports:
       - "127.0.0.1:${DB_PORT:-5433}:5432"
     healthcheck:
@@ -113,4 +114,5 @@ services:
 
 volumes:
   db-data:
+  demo-data:
   metabase-data:

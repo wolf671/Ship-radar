@@ -75,6 +75,16 @@ export interface TrackFeature {
 }
 
 /** One vessel in the `positions` stream event. */
+/** Sent once when a vessel turns HIGH. */
+export interface Alert {
+  id: number;
+  mmsi: number;
+  ts: string;
+  riskLevel: RiskLevel;
+  message: string;
+  dataOrigin: DataOrigin;
+}
+
 export interface VesselUpdate {
   mmsi: number;
   lat: number;

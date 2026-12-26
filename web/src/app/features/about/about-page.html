@@ -1,0 +1,123 @@
+<h2>About</h2>
+<p>
+  Ship Risk Radar shows ships on a map and gives each one a risk score from 0 to 100, with the
+  reasons. It is a demo project. <strong>Not for navigation</strong> or any other decision about
+  safety.
+</p>
+
+<h2>Where a record comes from</h2>
+<p>
+  Every record says where it comes from. A result made from several records carries the least real
+  of their origins: one simulated input makes a score simulated. Lists show the badge of every
+  record. Elsewhere only data that is not live has one.
+</p>
+<div class="table-scroll">
+  <table class="plain">
+    <thead>
+      <tr>
+        <th scope="col">Badge</th>
+        <th scope="col">data_origin</th>
+        <th scope="col">Meaning</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of origins; track row.origin) {
+        <tr>
+          <td><app-origin-badge [origin]="row.origin" /></td>
+          <td>
+            <code>{{ row.origin }}</code>
+          </td>
+          <td>{{ row.meaning }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
+
+<h2>What is not real</h2>
+<ul>
+  <li>
+    Ships with a name that starts with SIM, their voyages and their delays. So are the storms,
+    cyclones, closures and news that start with “[Simulated]”. They change the score of simulated
+    ships only.
+  </li>
+  <li>
+    The arrival model was trained on synthetic voyages. Nobody knows how accurate it is for real
+    ones.
+  </li>
+  <li>
+    The weights of the risk score are our own choice. They were not checked against accidents.
+  </li>
+  <li>
+    In offline mode, weather, disasters, news and ship counts come from files that are part of the
+    app.
+  </li>
+</ul>
+
+<h2>Sources and licences</h2>
+<div class="table-scroll">
+  <table class="plain">
+    <thead>
+      <tr>
+        <th scope="col">Data</th>
+        <th scope="col">Source</th>
+        <th scope="col">Licence or terms</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Ship positions and port calls</td>
+        <td>
+          Source: <a href="https://www.digitraffic.fi/en/">Fintraffic / digitraffic.fi</a>, license
+          CC 4.0 BY
+        </td>
+        <td><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></td>
+      </tr>
+      <tr>
+        <td>Waves and wind</td>
+        <td><a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a></td>
+        <td>
+          <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. The free service is
+          for non-commercial use only
+        </td>
+      </tr>
+      <tr>
+        <td>Disasters</td>
+        <td><a href="https://www.gdacs.org/">GDACS</a></td>
+        <td>We found no clear licence, only a disclaimer</td>
+      </tr>
+      <tr>
+        <td>News titles</td>
+        <td><a href="https://www.gdeltproject.org/">The GDELT Project</a></td>
+        <td>Free to use with this credit. The articles belong to their publishers</td>
+      </tr>
+      <tr>
+        <td>Ship counts, ports and chokepoints</td>
+        <td><a href="https://portwatch.imf.org">International Monetary Fund, PortWatch</a></td>
+        <td>
+          <a href="https://www.imf.org/en/About/copyright-and-terms">Terms of the IMF</a>: with this
+          credit, ask before commercial use
+        </td>
+      </tr>
+      <tr>
+        <td>Online map</td>
+        <td>
+          <a href="https://openfreemap.org">© OpenFreeMap</a>
+          <a href="https://www.openmaptiles.org/">© OpenMapTiles</a> Data from
+          <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>
+        </td>
+        <td>ODbL for the data of OpenStreetMap</td>
+      </tr>
+      <tr>
+        <td>Offline map</td>
+        <td><a href="https://www.naturalearthdata.com/">Natural Earth</a></td>
+        <td>Public domain</td>
+      </tr>
+      <tr>
+        <td>Sea routes</td>
+        <td>Made with <a href="https://pypi.org/project/searoute/">searoute</a></td>
+        <td>Apache 2.0</td>
+      </tr>
+    </tbody>
+  </table>
+</div>

@@ -21,7 +21,7 @@ import { FilterBar } from './filter-bar';
 import { LayerToggles } from './layer-toggles';
 import { MapCredits } from './map-credits';
 import { MapView } from './map-view';
-import { busiestRegion, Viewport } from './regions';
+import { busiestRegion, INDIA, Viewport } from './regions';
 import { filterVessels, VesselFilter } from './vessel-filter';
 import { VesselPanel } from './vessel-panel';
 
@@ -115,15 +115,31 @@ export class MapPage {
   protected readonly online = signal(false);
   protected readonly viewport = signal<Viewport | undefined>(undefined);
 
+  /** Selected on the map, so it is already in view. */
+  private clicked?: number;
+  private shown?: number;
+
   constructor() {
-    // The first look: the vessel from the address, otherwise where most vessels are
+    // The first look: the vessel from the address, otherwise where most vessels are, or where the offline demo happens.
+    // Later, a link to another vessel, such as that of an alert, moves the map there.
     effect(() => {
-      if (!this.store.loaded() || untracked(this.viewport)) return;
+      const status = this.status();
+      const mmsi = this.mmsi();
+      if (!this.store.loaded() || status === undefined) return;
+      const same = mmsi === undefined || mmsi === this.shown;
+      this.shown = mmsi;
+      if (untracked(this.viewport) && same) return;
+      if (mmsi !== undefined && mmsi === this.clicked) return;
       const vessel = untracked(this.live);
       this.viewport.set(
         vessel
           ? { center: [vessel.lon, vessel.lat], zoom: 7 }
-          : { bounds: busiestRegion(untracked(this.store.vessels)).bounds },
+          : {
+              bounds: (status?.demoMode === 'offline'
+                ? INDIA
+                : busiestRegion(untracked(this.store.vessels))
+              ).bounds,
+            },
       );
     });
     // A new score has a new reason, which the stream does not carry
@@ -140,6 +156,7 @@ export class MapPage {
   }
 
   protected select(mmsi: number | null): void {
+    this.clicked = mmsi ?? undefined;
     void this.router.navigate([], { queryParams: { mmsi } });
   }
 }

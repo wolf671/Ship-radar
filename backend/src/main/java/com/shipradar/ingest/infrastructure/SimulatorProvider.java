@@ -2,6 +2,8 @@ package com.shipradar.ingest.infrastructure;
 
 import com.shipradar.ingest.application.AisProvider;
 import com.shipradar.ingest.application.AisSink;
+import com.shipradar.ingest.application.DemoTimeline;
+import com.shipradar.ingest.application.DemoTimeline.Trigger;
 import com.shipradar.ingest.application.IngestProperties;
 import com.shipradar.ingest.application.ProviderHealth;
 import java.nio.file.Path;
@@ -36,12 +38,14 @@ class SimulatorProvider implements AisProvider {
 
     private final IngestProperties properties;
     private final JsonMapper json;
+    private final DemoTimeline timeline;
     private ScheduledExecutorService executor;
     private volatile ProviderHealth health = new ProviderHealth(false, null, null);
 
-    SimulatorProvider(IngestProperties properties, JsonMapper json) {
+    SimulatorProvider(IngestProperties properties, JsonMapper json, DemoTimeline timeline) {
         this.properties = properties;
         this.json = json;
+        this.timeline = timeline;
     }
 
     @Override
@@ -54,7 +58,7 @@ class SimulatorProvider implements AisProvider {
         Simulation simulation;
         try {
             simulation = new Simulation(readRoutes(Path.of(properties.dataDir(), ROUTES_FILE), json),
-                    properties.simulator().speedup(), properties.simulator().seed());
+                    properties.simulator().speedup(), properties.simulator().seed(), story());
         } catch (JacksonException | IllegalArgumentException e) {
             log.error("The simulator cannot start", e);
             health = new ProviderHealth(false, e.getMessage(), Instant.now());
@@ -64,6 +68,11 @@ class SimulatorProvider implements AisProvider {
         executor.execute(() -> backfill(simulation, sink));
         executor.scheduleAtFixedRate(() -> tick(simulation, sink), TICK_SECONDS, TICK_SECONDS, TimeUnit.SECONDS);
         health = new ProviderHealth(true, null, null);
+    }
+
+    private Simulation.Story story() {
+        return timeline.active() ? new Simulation.Story(timeline.at(Trigger.STRAIT_SLOWDOWN).orElseThrow(),
+                timeline.at(Trigger.PORT_QUEUE).orElseThrow()) : null;
     }
 
     static Map<String, Simulation.Route> readRoutes(Path file, JsonMapper json) {

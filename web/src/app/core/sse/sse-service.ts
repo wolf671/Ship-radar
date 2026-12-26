@@ -1,5 +1,5 @@
 import { DestroyRef, inject, Injectable, signal } from '@angular/core';
-import { VesselUpdate } from '../api/models';
+import { Alert, VesselUpdate } from '../api/models';
 
 export type StreamState = 'connecting' | 'open' | 'reconnecting';
 
@@ -21,6 +21,7 @@ const SILENCE_MS = 40_000;
 export class SseService {
   private readonly currentState = signal<StreamState>('connecting');
   private readonly openCount = signal(0);
+  private readonly lastAlert = signal<Alert | undefined>(undefined);
   private readonly latest = signal<ReadonlyMap<number, ReceivedUpdate>>(new Map());
 
   readonly state = this.currentState.asReadonly();
@@ -28,6 +29,9 @@ export class SseService {
   readonly opens = this.openCount.asReadonly();
   /** The latest update per vessel. A map, because a signal would skip events that arrive close together. */
   readonly updates = this.latest.asReadonly();
+
+  /** The newest alert. */
+  readonly alert = this.lastAlert.asReadonly();
 
   private source?: EventSource;
   private timer?: ReturnType<typeof setTimeout>;
@@ -52,6 +56,10 @@ export class SseService {
     source.addEventListener('positions', (event: MessageEvent<string>) => {
       this.expectEvent();
       this.merge(JSON.parse(event.data) as VesselUpdate[]);
+    });
+    source.addEventListener('alert', (event: MessageEvent<string>) => {
+      this.expectEvent();
+      this.lastAlert.set(JSON.parse(event.data) as Alert);
     });
     source.addEventListener('error', () => this.reconnect());
   }
