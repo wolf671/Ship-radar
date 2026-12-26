@@ -8,9 +8,11 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *
  * @param token for the endpoints below /api/v1/admin
  * @param mlReaderPassword for the training scripts, see {@code ml_reader} in the migrations
+ * @param biReaderPassword for Power BI and Metabase, see {@code bi_reader} in the migrations
  */
 @ConfigurationProperties("shipradar.admin")
-public record AdminProperties(@DefaultValue("") String token, @DefaultValue("") String mlReaderPassword) {
+public record AdminProperties(@DefaultValue("") String token, @DefaultValue("") String mlReaderPassword,
+        @DefaultValue("") String biReaderPassword) {
 
     /** Keeps the secrets out of logs. */
     @Override

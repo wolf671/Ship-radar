@@ -1,0 +1,177 @@
+<h2>Overview</h2>
+<dl class="figures">
+  <div>
+    <dt>Ships tracked</dt>
+    <dd>{{ totals()?.shipsTracked ?? '–' }}</dd>
+    <p class="credit">{{ mix() || 'No data yet' }}</p>
+  </div>
+  <div>
+    <dt>High risk</dt>
+    <dd>{{ totals()?.shipsHigh ?? '–' }}</dd>
+    <p class="credit">Score of 70 or more</p>
+  </div>
+  <div>
+    <dt>Average predicted delay</dt>
+    <dd>{{ totals()?.avgDelayHours ?? '–' }}{{ totals()?.avgDelayHours == null ? '' : ' h' }}</dd>
+    <p class="credit">Over {{ totals()?.shipsWithDelay ?? 0 }} ships. {{ modelNote() }}</p>
+  </div>
+  <div>
+    <dt>Healthy data sources</dt>
+    <dd>{{ healthy() }} of {{ sources().length }}</dd>
+    <p class="credit">Details below</p>
+  </div>
+</dl>
+@if (failed()) {
+  <p role="status">Some reports could not be loaded. The page tries again every minute.</p>
+}
+
+<h2>Ports</h2>
+<div class="columns">
+  <div>
+    <app-chart-card
+      heading="Ships at risk by destination port"
+      view="v_port_risk_summary"
+      empty="No ship is on its way to a known port."
+      [data]="portsData()"
+      (picked)="pick($event)"
+    />
+    @if (totals()?.shipsWithoutPort) {
+      <p class="credit">
+        {{ totals()?.shipsWithoutPort }} more ships have no known destination port.
+      </p>
+    }
+  </div>
+  <section aria-labelledby="late">
+    <mat-form-field>
+      <mat-label>Port</mat-label>
+      <mat-select [value]="locode()" (valueChange)="locode.set($event)">
+        @for (port of ports(); track port.locode) {
+          <mat-option [value]="port.locode">{{ port.name }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <div aria-live="polite">
+      <h3 id="late">Late ships to {{ portName() }}</h3>
+      @if (late.hasValue() && late.value().length > 0) {
+        <p class="credit">Predicted to arrive after their reported time. {{ modelNote() }}</p>
+        <div class="table-scroll">
+          <table class="late">
+            <thead>
+              <tr>
+                <th scope="col">Ship</th>
+                <th scope="col">Delay</th>
+                <th scope="col">Predicted arrival</th>
+                <th scope="col">Risk</th>
+                <th scope="col">Origin</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (ship of late.value(); track ship.mmsi) {
+                <tr>
+                  <td>
+                    <a routerLink="/" [queryParams]="{ mmsi: ship.mmsi }">{{ ship.name }}</a>
+                  </td>
+                  <td>{{ ship.delayHours }} h</td>
+                  <td>{{ ship.predictedEta | date: 'd MMM, HH:mm' : 'UTC' }} UTC</td>
+                  <td><app-risk-badge [level]="ship.riskLevel" /></td>
+                  <td><app-origin-badge [origin]="ship.dataOrigin" /></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else if (late.isLoading()) {
+        <app-loading />
+      } @else if (late.hasValue()) {
+        <p>
+          {{
+            port()?.avgDelayHours == null
+              ? 'No predicted arrivals for this port.'
+              : 'No ship is predicted to arrive late.'
+          }}
+        </p>
+      }
+    </div>
+  </section>
+  <app-chart-card
+    [heading]="'Ships waiting at ' + portName()"
+    view="v_congestion_trend"
+    empty="No counts in the last 30 days. They start when the app runs, one per day."
+    [data]="waiting()"
+  />
+  <app-chart-card
+    [heading]="'Port calls per day at ' + portName()"
+    view="v_congestion_trend"
+    empty="No port calls in the last 30 days."
+    [data]="calls()"
+  />
+</div>
+<p class="credit">
+  Port calls: <a href="https://portwatch.imf.org">International Monetary Fund, PortWatch</a>, about
+  a week behind.
+</p>
+
+<h2>Average delay</h2>
+<p class="credit">
+  Against the reported arrival, with the number of voyages in brackets. Actual for voyages of the
+  last 30 days that arrived, predicted for ships at sea. {{ modelNote() }}
+</p>
+<div class="columns">
+  <app-chart-card heading="By route" view="v_delay_by_route" [data]="routes()" />
+  <app-chart-card
+    heading="By strait or canal on the route"
+    view="v_delay_by_route"
+    [data]="chokepoints()"
+  />
+</div>
+
+<app-risk-page />
+
+<h2>Services</h2>
+<div class="services">
+  <app-status-dot name="Backend" [state]="store.backend()" />
+  <app-status-dot name="Database" [state]="store.database()" />
+  <app-status-dot name="ML service" [state]="store.ml()" />
+  @for (provider of store.status()?.providers; track provider.name) {
+    <app-status-dot
+      [name]="'Provider ' + provider.name"
+      [state]="provider.healthy ? 'up' : 'down'"
+    />
+  }
+</div>
+
+<h2>Data sources</h2>
+@if (sources().length > 0) {
+  <div class="table-scroll">
+    <table mat-table [dataSource]="sources()" aria-label="Data sources">
+      <ng-container matColumnDef="source">
+        <th mat-header-cell *matHeaderCellDef>Source</th>
+        <td mat-cell *matCellDef="let s">
+          <app-status-dot [name]="s.source" [state]="state(s)" />
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="success">
+        <th mat-header-cell *matHeaderCellDef>Last success</th>
+        <td mat-cell *matCellDef="let s">{{ s.lastSuccessAt | relativeTime }}</td>
+      </ng-container>
+      <ng-container matColumnDef="records">
+        <th mat-header-cell *matHeaderCellDef>Records</th>
+        <td mat-cell *matCellDef="let s">{{ s.recordsLastRun ?? '–' }}</td>
+      </ng-container>
+      <ng-container matColumnDef="error">
+        <th mat-header-cell *matHeaderCellDef>Last error</th>
+        <td mat-cell *matCellDef="let s">
+          @if (s.lastError) {
+            {{ s.lastError }} ({{ s.lastErrorAt | relativeTime }})
+          } @else {
+            None
+          }
+        </td>
+      </ng-container>
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns"></tr>
+    </table>
+  </div>
+} @else {
+  <app-empty-state title="No data sources">None has reported yet.</app-empty-state>
+}

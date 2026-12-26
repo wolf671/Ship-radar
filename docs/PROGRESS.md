@@ -2,6 +2,27 @@
 
 ## Done
 
+**Phase 10: BI views and dashboard (2026-12-26).** Reports for the dashboard, CSV files and BI tools, all from the same views. See [BI.md](BI.md).
+
+**Not verified: Power BI Desktop.** It was not available here. The login it needs, `bi_reader`, works with `psql` through `localhost:5433` and with
+Metabase. To check: follow "Power BI Desktop" in [BI.md](BI.md).
+
+- Database: new columns in four `reporting` views, `v_score_history_daily`, table `risk_daily`, role `bi_reader`. The rollback restores the old views.
+- Backend: `/api/v1/reports/*` with summary, ports at risk, late ships, congestion trend, delay by route, score history and CSV files.
+- Web: dashboard with key figures and charts. A port leads to its late ships, a ship to its panel on the map. Each chart has a table and a CSV link.
+- Metabase in the Compose profile `bi`, off by default. stop and reset cover it.
+- Tests: views and CSV on a real PostGIS, rollback to the old views, refused names and formulas, what `bi_reader` may not do, and the drill-down
+  with real charts.
+- Checked on two temporary stacks: offline (12 simulated ships) and live from Digitraffic (786 ships). All six views returned rows on both. Dashboard in
+  light, dark and phone width. Also the migration of an existing database with the start script, and the eight questions of "Ask" after it.
+
+Differences from the phase brief:
+- The views replace those of phase 9 with the column names of the brief, and "Ask" uses the new names.
+- Two more endpoints: `/summary` for the key figures and `/late-ships` for the drill-down.
+- `v_score_history_daily` needs its own table, because scores are deleted after 7 days. It has no days from before this phase.
+- `median_wait_hours` is empty: nothing calculates it yet.
+- Waiting ships and PortWatch calls are two charts, because their scales differ.
+
 **Phase 9: LLM and safe questions (2026-12-26).** Questions in plain language, one-sentence explanations and better news tags. All of it also
 works with `LLM_PROVIDER=none`. See [SECURITY.md](SECURITY.md) and "Questions in plain language" in [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -169,7 +190,7 @@ Differences from the phase brief:
 
 ## Next (proposed order)
 
-1. Try the LLM features with a real key.
+1. Try the LLM features with a real key, and `bi_reader` in Power BI Desktop.
 2. Train the ETA model on real arrivals, after about 10 days with `AIS_PROVIDER=digitraffic`.
 
 ## Versions (checked 2026-12-25)
@@ -194,6 +215,8 @@ Differences from the phase brief:
 | TypeScript | 6.0.x | 6.0.3 in range, 7.1.2 overall | Angular 22 needs `>=6.0 <6.1` |
 | Vitest | 5.x | 5.1.2 | Angular accepts 4.0.8+ or 5 |
 | MapLibre GL JS | 6.x, `web/package-lock.json` | 6.23.1 | BSD-3-Clause. ES modules only, needs WebGL 2 |
+| ECharts, ngx-echarts | `web/package-lock.json` | 6.1.0, 22.0.0 | Apache-2.0, MIT. ngx-echarts needs Angular 22 and ECharts 5 or later |
+| Metabase (optional) | v0.66.3.4 | v0.66.3.4 | Open source edition, AGPL. 866 MB download |
 | Node | 24.15 or later in the 24 line | 24.24.0 | Angular CLI needs `^22.22.3`, `^24.15.0` or `>=26` |
 | WireMock (tests) | 3.13.3 standalone | 3.13.3, 4.0.0 is still a beta | |
 | Eclipse Paho MQTT v3 | 1.2.5 | 1.2.5 (2020) | No newer release. Works on Java 25. HiveMQ client 1.4.2 is the alternative |
@@ -211,6 +234,7 @@ Docker Hub registry, docs.spring.io. Python versions came from endoflife.date.
 - Java 21, Node 24.13.0 and no `uv` are fine for Docker, but too old or missing for running the services by hand.
 
 **Not tested:**
+- [ ] Power BI Desktop with `bi_reader`, and `reset` with Metabase running. The command that reset uses was tested on a temporary stack.
 - [ ] Explanations, news tags and SQL from the real Claude, and what they cost.
 - [ ] The scripts on a real Mac, including the arm64 database image, and on Linux. `start.sh`, `stop.sh`, `reset.sh` and
   `start.command` were run in Git Bash on Windows only.
@@ -236,6 +260,11 @@ Docker Hub registry, docs.spring.io. Python versions came from endoflife.date.
 - [ ] Project licence.
 
 **Watch out for:**
+- Averages on the dashboard can rest on very few ships. Live, 5 of 786 had a predicted delay, and one with 94 hours made the average 22. The number of
+  ships or voyages is shown next to each average.
+- The dashboard history starts thin: one count of waiting ships per day, and only for days on which the app ran.
+- `MlLanguageClientTest` and `ScoringJobTest` allow 1 second for a local request. Each failed once in phase 10 and passed in the four runs after that.
+  The short limit is the likely cause.
 - At country level a vessel moves less than a pixel in 10 seconds:
   zoom in, or set `SIM_SPEEDUP=60` for a demo.
 - The web app does not show `alert` events yet.
@@ -265,7 +294,7 @@ Docker Hub registry, docs.spring.io. Python versions came from endoflife.date.
 - PostgreSQL keeps its first password. After changing `POSTGRES_PASSWORD`, run reset.
 - Ports, chokepoints and risk weights are demo seed. Without the `demo` context these tables are empty.
 - Anchorages are made-up rectangles and chokepoint radii are estimates. `danish_straits` covers only the Oresund.
-- Contract lint passes with 12 warnings: no licence, localhost servers, and operations with no 4XX response.
+- Contract lint passes with 15 warnings: no licence, localhost servers, and operations with no 4XX response.
 
 ## How to verify
 
@@ -279,9 +308,10 @@ Docker Hub registry, docs.spring.io. Python versions came from endoflife.date.
 6. `docker compose exec db psql -U shipradar -d shipradar -c "select count(*) from port"` returns 12.
 7. `select count(*) from vessel_position` grows every 4 seconds, also without internet access.
 8. For live data set `AIS_PROVIDER=digitraffic` in `.env` and run start: over 100 vessels within 2 minutes.
-9. `curl -N http://localhost:8080/api/v1/stream/vessels` prints events. Swagger lists 16 paths.
+9. `curl -N http://localhost:8080/api/v1/stream/vessels` prints events. Swagger lists 23 paths.
 10. Click a suggestion on http://localhost:4200/ask: a table and the SQL appear, and a chart for most questions.
-11. stop removes the containers and keeps the data. reset asks first, then deletes the data and starts again.
+11. http://localhost:4200/dashboard: click a port in the first chart, then a ship in the list. Its panel opens on the map.
+12. stop removes the containers and keeps the data. reset asks first, then deletes the data and starts again.
 
-Tests and lint: see "Tests" in the [README](../README.md). Expected: ml 139, backend 470 and web 68 tests pass, and contract
+Tests and lint: see "Tests" in the [README](../README.md). Expected: ml 139, backend 488 and web 75 tests pass, and contract
 lint exits with code 0.

@@ -60,6 +60,13 @@ class MigrationTest {
             int applied = count(db, "databasechangelog");
 
             liquibase.rollback(4, demo, new LabelExpression());
+            // The views of 0020 are back, with their old columns and the grant
+            assertThat(db.sql("SELECT has_table_privilege('app_readonly', 'reporting.v_port_risk_summary', 'SELECT')"
+                    + " AND (SELECT count(inbound_ships) = 12 FROM reporting.v_port_risk_summary)").query(Boolean.class).single())
+                    .isTrue();
+            assertThat(tables(db)).doesNotContain("risk_daily");
+
+            liquibase.rollback(4, demo, new LabelExpression());
             assertThat(db.sql("SELECT to_regnamespace('reporting') IS NULL").query(Boolean.class).single()).isTrue();
 
             liquibase.rollback(7, demo, new LabelExpression());
@@ -89,7 +96,7 @@ class MigrationTest {
     void demoDataIsLeftOutWithoutTheDemoContext() throws Exception {
         inEmptyDatabase(postgres, "no_demo_test", (liquibase, db) -> {
             liquibase.update(new Contexts("default"), new LabelExpression());
-            assertThat(tables(db)).hasSize(16);
+            assertThat(tables(db)).hasSize(17);
             assertThat(count(db, "port")).isZero();
             assertThat(count(db, "vessel")).isZero();
         });

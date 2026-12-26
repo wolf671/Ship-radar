@@ -34,7 +34,7 @@ SELECT E'\n## Functions\n\n' || string_agg('- `' || CASE WHEN n.nspname <> 'publ
 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
 WHERE n.nspname = 'public' AND p.proname LIKE 'fn\_%' OR n.nspname = 'reporting';
 SELECT E'\n## Roles\n\n' || string_agg('- `' || r.rolname || '`: ' || array_to_string(r.rolconfig, ', '), E'\n' ORDER BY r.rolname)
-FROM pg_roles r WHERE r.rolname IN ('ml_reader', 'app_readonly');
+FROM pg_roles r WHERE r.rolname IN ('ml_reader', 'app_readonly', 'bi_reader');
 SQL
 mv docs/SCHEMA.md.tmp docs/SCHEMA.md
 echo "Wrote docs/SCHEMA.md"

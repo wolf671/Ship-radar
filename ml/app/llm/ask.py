@@ -48,31 +48,31 @@ CANNED = [
         "Which ports have the highest average risk?",
         (
             "SELECT port_name, avg_risk_score FROM reporting.v_port_risk_summary WHERE "
-            "inbound_ships > 0 ORDER BY avg_risk_score DESC"
+            "ships_total > 0 ORDER BY avg_risk_score DESC"
         ),
         "Average risk score of the ships on their way to each port",
     ),
     (
         "Which ports have the most ships waiting?",
         (
-            "SELECT port_name, ships_waiting FROM reporting.v_port_risk_summary WHERE "
-            "ships_waiting IS NOT NULL ORDER BY ships_waiting DESC, port_name"
+            "SELECT port_name, waiting_now FROM reporting.v_port_risk_summary WHERE "
+            "waiting_now IS NOT NULL ORDER BY waiting_now DESC, port_name"
         ),
-        "Ships waiting at anchor, from the latest count of each port",
+        "Ships waiting at anchor now, for the ports where they are counted",
     ),
     (
         "How many ships called at Nhava Sheva each day?",
         (
-            "SELECT day, port_calls FROM reporting.v_congestion_trend WHERE port_locode = 'INNSA'"
-            " AND port_calls IS NOT NULL ORDER BY day"
+            "SELECT day, portwatch_calls FROM reporting.v_congestion_trend WHERE port_locode = "
+            "'INNSA' AND portwatch_calls IS NOT NULL ORDER BY day"
         ),
         "Port calls per day at Nhava Sheva, from IMF PortWatch",
     ),
     (
         "Which routes have the longest delays?",
         (
-            "SELECT route, avg_delay_hours FROM reporting.v_delay_by_route WHERE avg_delay_hours "
-            "IS NOT NULL ORDER BY avg_delay_hours DESC"
+            "SELECT name, avg_delay_hours FROM reporting.v_delay_by_route WHERE kind = 'ROUTE' "
+            "ORDER BY avg_delay_hours DESC"
         ),
         (
             "Average delay per route against the reported arrival time. Predicted for ships still"
@@ -90,7 +90,7 @@ CANNED = [
     (
         "Which ships behave unusually?",
         (
-            "SELECT vessel_name, risk_level, destination_port, last_seen_at FROM "
+            "SELECT vessel_name, risk_level, dest_name, ts FROM "
             "reporting.v_risk_flat WHERE anomaly_flag ORDER BY risk_score DESC, vessel_name"
         ),
         "Ships whose latest movement was flagged as unusual",

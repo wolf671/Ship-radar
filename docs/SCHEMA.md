@@ -243,52 +243,56 @@ Triggers: `trg_port_congestion_daily_updated_at` (fn_set_updated_at)
 
 ## reporting.v_congestion_trend (view)
 
-Per port, day and source, for 90 days. Source ais has ships_waiting, source portwatch has port_calls.
+Per port, day and source, for 90 days. Source ais has vessels_waiting, source portwatch has portwatch_calls.
 
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
 | `port_locode` | text | yes |  |  |
 | `port_name` | text | yes |  |  |
 | `day` | date | yes |  |  |
-| `ships_waiting` | integer | yes |  |  |
-| `median_wait_hours` | numeric | yes |  |  |
-| `port_calls` | integer | yes |  |  |
+| `vessels_waiting` | integer | yes |  |  |
+| `median_wait_hours` | numeric | yes |  | Always null: nothing computes it yet |
+| `portwatch_calls` | integer | yes |  | Ships that called at the port that day |
 | `source` | text | yes |  |  |
 | `data_origin` | text | yes |  |  |
 
 ## reporting.v_delay_by_route (view)
 
-Per route: hours of delay against the reported arrival. Actual for voyages that arrived in the last 30 days, predicted for ships at sea.
+Hours of delay against the reported arrival, per route and per chokepoint. Actual for voyages that arrived in the last 30 days, predicted for ships at sea.
 
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
-| `route` | text | yes |  |  |
+| `kind` | text | yes |  | ROUTE or CHOKEPOINT. A voyage counts in both, so filter on one of them |
+| `name` | text | yes |  | Like Mundra to Jebel Ali, or the name of the chokepoint. A chokepoint counts ships that still have it ahead, and arrived ones with a known origin |
 | `origin_locode` | text | yes |  |  |
-| `destination_locode` | text | yes |  |  |
-| `voyages` | bigint | yes |  |  |
-| `arrived_voyages` | bigint | yes |  |  |
+| `dest_locode` | text | yes |  |  |
+| `n` | bigint | yes |  | Voyages with a delay, late or early |
+| `n_arrived` | bigint | yes |  |  |
 | `avg_delay_hours` | numeric | yes |  |  |
-| `max_delay_hours` | numeric | yes |  |  |
+| `p90_delay_hours` | numeric | yes |  | 90% of the voyages have a smaller delay. Says little when n is below 10 |
 | `data_origin` | text | yes |  |  |
+| `origin_mix` | text | yes |  |  |
 | `eta_model_origin` | text | yes |  | Origin of the training data behind the predicted delays. Null without any |
 
 ## reporting.v_port_risk_summary (view)
 
-One row per port: ships on their way to it with their risk, and the latest count of ships waiting.
+One row per port: ships on their way to it with their risk, and the ships waiting there.
 
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
 | `port_locode` | text | yes |  |  |
 | `port_name` | text | yes |  |  |
 | `country` | text | yes |  |  |
-| `inbound_ships` | bigint | yes |  |  |
+| `ships_total` | bigint | yes |  |  |
+| `ships_high` | bigint | yes |  |  |
+| `ships_medium` | bigint | yes |  |  |
 | `avg_risk_score` | numeric | yes |  |  |
 | `max_risk_score` | numeric | yes |  |  |
-| `high_risk_ships` | bigint | yes |  |  |
-| `medium_risk_ships` | bigint | yes |  |  |
-| `ships_waiting` | integer | yes |  |  |
-| `waiting_day` | date | yes |  |  |
+| `avg_delay_hours` | numeric | yes |  | Predicted. Negative means early |
+| `waiting_now` | integer | yes |  | Latest count of today or yesterday. Null without one |
 | `data_origin` | text | yes |  |  |
+| `origin_mix` | text | yes |  | Ships per origin. data_origin is the least real one, and covers the waiting ships too |
+| `eta_model_origin` | text | yes |  | Origin of the training data behind the predicted delays. Null without the model |
 
 ## reporting.v_risk_flat (view)
 
@@ -298,9 +302,20 @@ One row per ship with its latest risk score, from 0 to 100. The points of each f
 |---|---|---|---|---|
 | `mmsi` | integer | yes |  |  |
 | `vessel_name` | text | yes |  |  |
+| `ship_type` | integer | yes |  |  |
+| `lat` | double precision | yes |  |  |
+| `lon` | double precision | yes |  |  |
+| `ts` | timestamp with time zone | yes |  | Time of the latest position |
+| `dest_locode` | text | yes |  | Null when the destination is not a known port |
+| `dest_name` | text | yes |  |  |
+| `reported_eta` | timestamp with time zone | yes |  |  |
+| `predicted_eta` | timestamp with time zone | yes |  |  |
+| `delay_hours` | numeric | yes |  | Predicted arrival minus reported arrival. Negative means early |
 | `risk_score` | numeric | yes |  |  |
 | `risk_level` | text | yes |  | LOW, MEDIUM (from 40) or HIGH (from 70) |
 | `top_reason` | text | yes |  |  |
+| `scorer` | text | yes |  |  |
+| `model_version` | text | yes |  |  |
 | `congestion_points` | numeric | yes |  |  |
 | `weather_points` | numeric | yes |  |  |
 | `chokepoint_points` | numeric | yes |  |  |
@@ -308,15 +323,23 @@ One row per ship with its latest risk score, from 0 to 100. The points of each f
 | `news_points` | numeric | yes |  |  |
 | `disaster_points` | numeric | yes |  |  |
 | `delay_points` | numeric | yes |  |  |
-| `destination_locode` | text | yes |  |  |
-| `destination_port` | text | yes |  |  |
-| `eta_hours` | numeric | yes |  |  |
-| `delay_hours` | numeric | yes |  | Predicted arrival minus reported arrival. Negative means early |
 | `anomaly_flag` | boolean | yes |  |  |
-| `last_seen_at` | timestamp with time zone | yes |  |  |
 | `scored_at` | timestamp with time zone | yes |  |  |
 | `data_origin` | text | yes |  | LIVE_DIGITRAFFIC, LIVE_OTHER, REPLAY, SIMULATED, SYNTHETIC or PAID_TRIAL |
-| `eta_model_origin` | text | yes |  | Origin of the training data behind eta_hours and delay_hours. Null without the model |
+| `eta_model_origin` | text | yes |  | Origin of the training data behind predicted_eta and delay_hours. Null without the model |
+
+## reporting.v_score_history_daily (view)
+
+Risk of the ships on their way to each port, per day (UTC).
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `day` | date | yes |  |  |
+| `port_locode` | text | yes |  |  |
+| `port_name` | text | yes |  |  |
+| `avg_risk` | numeric | yes |  |  |
+| `high_count` | integer | yes |  | Most ships with HIGH at the same time that day |
+| `data_origin` | text | yes |  |  |
 
 ## reporting.v_vessel_latest (view)
 
@@ -338,6 +361,25 @@ Ships seen in the last 24 hours with their latest position. Risk is null before 
 | `risk_score` | numeric | yes |  |  |
 | `risk_level` | text | yes |  |  |
 | `data_origin` | text | yes |  |  |
+
+## risk_daily
+
+Risk per day and destination port. score_sum / score_count is the average, because samples are added during the day.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `day` | date | no |  |  |
+| `port_locode` | text | no |  |  |
+| `score_sum` | numeric | no |  |  |
+| `score_count` | bigint | no |  |  |
+| `high_count` | integer | no |  | Most ships with HIGH at the same time that day |
+| `data_origin` | text | no |  |  |
+
+Constraints:
+- `PRIMARY KEY (day, port_locode)`
+- `FOREIGN KEY (port_locode) REFERENCES port(locode)`
+- `CHECK ((data_origin = ANY (ARRAY['LIVE_DIGITRAFFIC'::text, 'REPLAY'::text, 'SIMULATED'::text, 'SYNTHETIC'::text, 'PAID_TRIAL'::text])))`
+- `CHECK ((score_count > 0))`
 
 ## risk_score
 
@@ -579,8 +621,10 @@ Triggers: `trg_voyage_audit` (fn_audit), `trg_voyage_updated_at` (fn_set_updated
 - `fn_purge_old_positions(hours integer DEFAULT 48)` returns `bigint`
 - `fn_set_updated_at()` returns `trigger`
 - `reporting.least_real(origins text[])` returns `text`
+- `reporting.origin_mix(origins text[])` returns `text`
 
 ## Roles
 
 - `app_readonly`: statement_timeout=5s, default_transaction_read_only=on, search_path=reporting, temp_file_limit=100MB
+- `bi_reader`: default_transaction_read_only=on, statement_timeout=60s, temp_file_limit=1GB, search_path=reporting
 - `ml_reader`: default_transaction_read_only=on, statement_timeout=60s

@@ -5,6 +5,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Phase 10: dashboard with key figures, ships at risk by port, late ships per port that lead to the vessel panel, congestion per port, and average
+  delay by route and chokepoint. Every chart names its data origins and has a table and a CSV download.
+- `GET /api/v1/reports/*`: seven read-only reports, one of them CSV files of the reporting views.
+- View `v_score_history_daily` and table `risk_daily`, which keep the daily risk per port after the scores are deleted.
+- Database user `bi_reader` for Power BI and Metabase, off until `BI_READER_PASSWORD` is set, and an optional Metabase (`--profile bi`).
+  `docs/BI.md`.
 - Phase 9: questions in plain language. The page "Ask" and `POST /api/v1/ask` turn a question into SQL, check it and show a table, a chart and
   the SQL. Eight questions work without an LLM.
 - One sentence that explains a MEDIUM or HIGH score in the vessel panel, from `GET /api/v1/vessels/{mmsi}/explanation`.
@@ -50,6 +56,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `LIVE_OTHER` data origin for live data from providers other than Digitraffic.
 
 ### Changed
+- Backend contract 0.6.0. The `reporting` views have new column names, for example `ships_total` instead of `inbound_ships`.
+- stop and reset also cover the optional Metabase. reset deletes what was saved in it.
 - ml contract 0.4.0: `/v1/explain`, `/v1/news/tag` and `/v1/ask/sql` have final requests and answers, and fall back to templates instead of
   answering 503.
 - News that an LLM or the keyword rules call irrelevant no longer count in a score.

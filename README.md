@@ -5,7 +5,7 @@ Live vessel risk scoring: ingest AIS and context signals, score each vessel, str
 The map shows vessels moving live, with ports and chokepoints: simulated by default, or real ones from Digitraffic. It
 also works without internet access. Every vessel gets a risk score once a minute, and a
 predicted arrival when its destination is known. The arrival model is trained on synthetic voyages.
-The page "Ask" answers questions in plain language.
+The dashboard shows ships at risk per port, congestion and delays, and the page "Ask" answers questions in plain language.
 See [docs/PROGRESS.md](docs/PROGRESS.md) for status and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design.
 
 ## Quick start
@@ -16,7 +16,7 @@ You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) and a
 |---|---|---|---|
 | Start | double-click `start.bat` | double-click `start.command` | `./start.sh` |
 | Stop | `stop.bat` | `./stop.sh` | `./stop.sh` |
-| Delete all data and start again | `reset.bat` | `./reset.sh` | `./reset.sh` |
+| Delete all data, also of Metabase, and start again | `reset.bat` | `./reset.sh` | `./reset.sh` |
 
 The first start downloads images and takes several minutes. When everything is healthy, the browser opens.
 
@@ -42,6 +42,7 @@ The first start creates `.env` from `.env.example`. Edit `.env` to change ports 
   `LLM_PROVIDER=anthropic` and your `ANTHROPIC_API_KEY`. This costs money and sends data to Anthropic: see
   [docs/SECURITY.md](docs/SECURITY.md).
 - **Admin endpoints and training on real voyages** are off until you set `ADMIN_TOKEN` and `ML_READER_PASSWORD`.
+- **Power BI, Metabase and CSV files:** see [docs/BI.md](docs/BI.md). The database login for them is off until you set `BI_READER_PASSWORD`.
 - **Port already in use:** start names the program that uses it. Stop that program, or change the port in `.env`.
 - **Changed `POSTGRES_PASSWORD`:** the database keeps its first password, so run reset. This deletes the data.
 

@@ -2,6 +2,7 @@ package com.shipradar.common.api;
 
 import com.shipradar.ask.application.AskService;
 import com.shipradar.port.application.PortQueries;
+import com.shipradar.report.application.ReportQueries;
 import com.shipradar.risk.application.ModelRegistry;
 import com.shipradar.signal.application.SignalQueries;
 import com.shipradar.stream.application.StreamHub;
@@ -20,6 +21,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 @Retention(RetentionPolicy.RUNTIME)
 @WebMvcTest
 @MockitoBean(types = {VesselQueries.class, PortQueries.class, SignalQueries.class, StreamHub.class,
-        SystemStatusService.class, ModelRegistry.class, ExplanationService.class, AskService.class})
+        SystemStatusService.class, ModelRegistry.class, ExplanationService.class, AskService.class,
+        ReportQueries.class})
 @interface ApiMocks {
 }

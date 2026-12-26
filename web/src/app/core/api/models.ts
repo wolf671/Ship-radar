@@ -134,6 +134,67 @@ export interface Chokepoint {
   dataOrigin: DataOrigin | null;
 }
 
+/** Records per origin. */
+export type OriginMix = Partial<Record<DataOrigin, number>>;
+
+export interface ReportSummary {
+  shipsTracked: number;
+  shipsHigh: number;
+  shipsWithoutPort: number;
+  /** Ships behind the average. */
+  shipsWithDelay: number;
+  avgDelayHours: number | null;
+  originMix: OriginMix;
+  etaModelOrigin: DataOrigin | null;
+}
+
+export interface PortRisk {
+  locode: string;
+  name: string;
+  country: string;
+  shipsTotal: number;
+  shipsHigh: number;
+  shipsMedium: number;
+  avgDelayHours: number | null;
+  waitingNow: number | null;
+  originMix: OriginMix;
+  dataOrigin: DataOrigin | null;
+  etaModelOrigin: DataOrigin | null;
+}
+
+export interface LateShip {
+  mmsi: number;
+  name: string;
+  reportedEta: string | null;
+  predictedEta: string | null;
+  delayHours: number;
+  riskScore: number;
+  riskLevel: RiskLevel;
+  dataOrigin: DataOrigin;
+  etaModelOrigin: DataOrigin | null;
+}
+
+export interface DelayGroup {
+  kind: 'ROUTE' | 'CHOKEPOINT';
+  name: string;
+  /** Voyages behind the numbers. */
+  n: number;
+  avgDelayHours: number;
+  p90DelayHours: number;
+  originMix: OriginMix;
+  dataOrigin: DataOrigin;
+  etaModelOrigin: DataOrigin | null;
+}
+
+export interface CongestionDay {
+  day: string;
+  vesselsWaiting: number | null;
+  medianWaitHours: number | null;
+  portwatchCalls: number | null;
+  source: string;
+  dataOrigin: DataOrigin;
+}
+
 export type SignalType = 'WEATHER' | 'DISASTER' | 'NEWS' | 'CHOKEPOINT' | 'CONGESTION';
 
 export interface Signal {

@@ -4,9 +4,14 @@ import { SILENT } from '../interceptors/error-interceptor';
 import {
   AskAnswer,
   Chokepoint,
+  CongestionDay,
+  DelayGroup,
   Explanation,
+  LateShip,
   Page,
   Port,
+  PortRisk,
+  ReportSummary,
   Signal,
   TrackFeature,
   VesselDetail,
@@ -14,6 +19,11 @@ import {
 } from './models';
 
 const BASE = '/api/v1';
+
+/** For pages that repeat a request and show its failure themselves, instead of a message every time. */
+function silent(url: string, params: Record<string, string | number> = {}) {
+  return { url, params, context: new HttpContext().set(SILENT, true) };
+}
 
 /**
  * Typed resources of the backend API. Call these in an injection context, such as a field initializer. A resource with
@@ -67,7 +77,33 @@ export class ApiClient {
   }
 
   topRisk(limit = 20) {
-    return httpResource<VesselSummary[]>(() => ({ url: `${BASE}/risk/top`, params: { limit } }));
+    return httpResource<VesselSummary[]>(() => silent(`${BASE}/risk/top`, { limit }));
+  }
+
+  reportSummary() {
+    return httpResource<ReportSummary>(() => silent(`${BASE}/reports/summary`));
+  }
+
+  portsAtRisk() {
+    return httpResource<PortRisk[]>(() => silent(`${BASE}/reports/ports-at-risk`));
+  }
+
+  lateShips(port: () => string | undefined) {
+    return httpResource<LateShip[]>(() => {
+      const locode = port();
+      return locode ? silent(`${BASE}/reports/late-ships`, { locode }) : undefined;
+    });
+  }
+
+  congestionTrend(port: () => string | undefined) {
+    return httpResource<CongestionDay[]>(() => {
+      const locode = port();
+      return locode ? silent(`${BASE}/reports/congestion-trend`, { locode }) : undefined;
+    });
+  }
+
+  delayByRoute() {
+    return httpResource<DelayGroup[]>(() => silent(`${BASE}/reports/delay-by-route`));
   }
 
   ports() {
@@ -80,11 +116,8 @@ export class ApiClient {
 
   /** What is valid now, most severe first. */
   activeSignals() {
-    return httpResource<Page<Signal>>(() => ({
-      url: `${BASE}/signals`,
-      params: { active: true, limit: 1000 },
-      // Repeats in the background, so a failure must not open a message every time
-      context: new HttpContext().set(SILENT, true),
-    }));
+    return httpResource<Page<Signal>>(() =>
+      silent(`${BASE}/signals`, { active: 'true', limit: 1000 }),
+    );
   }
 }

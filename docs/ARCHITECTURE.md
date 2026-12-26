@@ -241,8 +241,17 @@ Tables are listed in [SCHEMA.md](SCHEMA.md), and the origin of the seed data in 
   into `audit_log`. Backend sets the actor at the start of each writing transaction. Changes made outside backend are
   logged under the database user.
 - **Retention:** `fn_purge_old_positions(hours)` trims `vessel_position`, 48 hours by default. Backend calls it every hour.
-- **Read-only roles:** `ml_reader` reads training data. `app_readonly` reads the five views in the schema `reporting` for `/ask`. Backend switches
-  their logins on. A session can turn `default_transaction_read_only` off, so grant these roles nothing but SELECT.
+- **Read-only roles:** `ml_reader` reads training data. `app_readonly` reads the six views in the schema `reporting` for `/ask`, and
+  `bi_reader` reads the same views for BI tools. Backend switches their logins on. A session can turn `default_transaction_read_only` off, so grant these roles nothing but SELECT.
+
+## Reports
+
+The dashboard reads `/api/v1/reports/*`, which reads the views in the schema `reporting`. BI tools read these views directly: see [BI.md](BI.md).
+
+- **History:** `risk_score` keeps 7 days. Every 10 minutes backend therefore adds the current scores to `risk_daily`, one row per port and day.
+- **Origin:** a total has the least-real `data_origin` of its records, and `origin_mix` says how many come from each origin.
+- **Delay by chokepoint:** a ship at sea counts for a chokepoint that is still ahead on the nearest shipping lane to its destination, as in the
+  score. A voyage that arrived counts when the lane from its origin is known.
 
 ## Questions in plain language (`/ask`)
 
@@ -252,7 +261,7 @@ sequenceDiagram
     backend->>ml: POST /v1/ask/sql {question, views, functions}
     Note over ml: one of 8 known questions, or an LLM
     ml-->>backend: {sql, explanation}
-    Note over backend: SqlGuard: one SELECT over 5 views
+    Note over backend: SqlGuard: one SELECT over 6 views
     backend->>db: as app_readonly, read-only, 5 s, 500 rows
     backend->>db: audit_log (also when refused)
     backend-->>web: {sql, columns, rows, dataOrigins, ...}

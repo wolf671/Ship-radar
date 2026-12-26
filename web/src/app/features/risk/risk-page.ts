@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { MatTableModule } from '@angular/material/table';
 import { RouterLink } from '@angular/router';
 import { ApiClient } from '../../core/api/api-client';
+import { everyMinute } from '../../shared/every-minute';
 import { EmptyState } from '../../shared/ui/empty-state';
 import { Loading } from '../../shared/ui/loading';
 import { OriginBadge } from '../../shared/ui/origin-badge';
@@ -59,4 +60,8 @@ import { RiskBadge } from '../../shared/ui/risk-badge';
 export class RiskPage {
   protected readonly top = inject(ApiClient).topRisk();
   protected readonly columns = ['name', 'score', 'level', 'reason', 'scorer', 'origin'];
+
+  constructor() {
+    everyMinute(() => this.top.reload());
+  }
 }

@@ -50,6 +50,7 @@ services:
       ML_BASE_URL: http://ml:8000
       ADMIN_TOKEN: ${ADMIN_TOKEN:-}
       ML_READER_PASSWORD: ${ML_READER_PASSWORD:-}
+      BI_READER_PASSWORD: ${BI_READER_PASSWORD:-}
       LIQUIBASE_CONTEXTS: ${LIQUIBASE_CONTEXTS:-default,demo}
       AIS_PROVIDER: ${AIS_PROVIDER:-simulator}
       DEMO_MODE: ${DEMO_MODE:-auto}
@@ -86,5 +87,30 @@ services:
       retries: 10
       start_period: 10s
 
+  # Optional: docker compose --profile bi up -d metabase. See docs/BI.md
+  metabase:
+    image: metabase/metabase:v0.66.3.4
+    profiles: [bi]
+    environment:
+      MB_DB_FILE: /metabase-data/metabase.db
+      MB_ANON_TRACKING_ENABLED: "false"
+      MB_CHECK_FOR_UPDATES: "false"
+      # Its example shop has nothing to do with ships
+      MB_LOAD_SAMPLE_CONTENT: "false"
+    volumes:
+      - metabase-data:/metabase-data
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${METABASE_PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 120s
+
 volumes:
   db-data:
+  metabase-data:

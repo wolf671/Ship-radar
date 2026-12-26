@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Ship Risk Radar Backend API
-  version: 0.5.0
+  version: 0.6.0
   description: |
     Endpoints for the web app. Anything marked `x-planned` is not built yet, and is refined in the phase that builds it.
     `ContractTest` in backend compares everything else with the running API.
@@ -22,6 +22,8 @@ tags:
     description: Alerts, ports, chokepoints and news
   - name: risk
     description: Risk scores
+  - name: reports
+    description: Totals for the dashboard, from the same views that BI tools read. See docs/BI.md
   - name: ask
     description: Questions in plain language
   - name: stream
@@ -466,7 +468,7 @@ paths:
       operationId: ask
       summary: Answer a question from the data
       description: |
-        ml drafts the SQL. Backend accepts only a single SELECT over five allow-listed views and runs it with a
+        ml drafts the SQL. Backend accepts only a single SELECT over six allow-listed views and runs it with a
         SELECT-only role in a read-only transaction, with a timeout of 5 seconds and a limit of 500 rows. Every question
         is written to the audit log with its SQL. See docs/SECURITY.md.
       requestBody:
@@ -498,6 +500,162 @@ paths:
                 $ref: '#/components/schemas/ProblemDetail'
         '503':
           $ref: '#/components/responses/MlUnavailable'
+
+  /api/v1/reports/summary:
+    get:
+      tags: [reports]
+      operationId: getReportSummary
+      summary: Totals over all vessels seen in the last 24 hours
+      responses:
+        '200':
+          description: Totals
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportSummary'
+
+  /api/v1/reports/ports-at-risk:
+    get:
+      tags: [reports]
+      operationId: listPortsAtRisk
+      summary: Every port with the ships on their way to it, most ships at risk first
+      responses:
+        '200':
+          description: Ports
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PortRisk'
+
+  /api/v1/reports/late-ships:
+    get:
+      tags: [reports]
+      operationId: listLateShips
+      summary: Ships on their way to a port that are predicted to arrive late, the longest delay first
+      parameters:
+        - $ref: '#/components/parameters/LocodeQuery'
+      responses:
+        '200':
+          description: Ships with a predicted delay above 0
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LateShip'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/reports/congestion-trend:
+    get:
+      tags: [reports]
+      operationId: getCongestionTrend
+      summary: Waiting vessels and port calls of one port per day and source, oldest first
+      parameters:
+        - $ref: '#/components/parameters/LocodeQuery'
+        - name: days
+          in: query
+          description: How far back to look, today included
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 90
+            default: 30
+      responses:
+        '200':
+          description: Days. Those without data are left out
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CongestionDay'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/reports/delay-by-route:
+    get:
+      tags: [reports]
+      operationId: listDelayByRoute
+      summary: Average delay per route, then per chokepoint, the longest first
+      responses:
+        '200':
+          description: Actual delays of the last 30 days, and predicted ones of ships at sea
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DelayGroup'
+
+  /api/v1/reports/score-history:
+    get:
+      tags: [reports]
+      operationId: listScoreHistory
+      summary: Risk per day and destination port, oldest first
+      parameters:
+        - name: locode
+          in: query
+          description: Only this port
+          schema:
+            type: string
+            pattern: '^[A-Z]{2}[A-Z2-9]{3}$'
+        - name: days
+          in: query
+          description: How far back to look, today included
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 365
+            default: 30
+      responses:
+        '200':
+          description: Days. Those without scores are left out
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ScoreDay'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/reports/{view}.csv:
+    get:
+      tags: [reports]
+      operationId: downloadReport
+      summary: A whole reporting view as a CSV file
+      description: |
+        Text that a spreadsheet would run as a formula gets an apostrophe in front. Every row has `data_origin`.
+      parameters:
+        - name: view
+          in: path
+          required: true
+          description: |
+            `v_risk_flat`, `v_vessel_latest`, `v_port_risk_summary`, `v_congestion_trend`, `v_delay_by_route` or
+            `v_score_history_daily`. Any other name returns 404.
+          schema:
+            type: string
+            pattern: '^v_[a-z_]{1,40}$'
+      responses:
+        '200':
+          description: Columns as in docs/SCHEMA.md
+          content:
+            text/csv:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
 
   /api/v1/stream/vessels:
     get:
@@ -562,6 +720,14 @@ components:
       schema:
         type: string
         pattern: '^[A-Z]{2}[A-Z2-9]{3}$'
+    LocodeQuery:
+      name: locode
+      in: query
+      required: true
+      description: UN/LOCODE
+      schema:
+        type: string
+        pattern: '^[A-Z]{2}[A-Z2-9]{3}$'
 
   responses:
     BadRequest:
@@ -571,7 +737,7 @@ components:
           schema:
             $ref: '#/components/schemas/ProblemDetail'
     NotFound:
-      description: Unknown vessel or port
+      description: Unknown vessel, port or report
       content:
         application/problem+json:
           schema:
@@ -971,6 +1137,147 @@ components:
         source:
           type: string
           description: Provider name. `ais` rows have `vesselsWaiting`, `portwatch` rows have `portwatchCalls`
+        dataOrigin:
+          $ref: '#/components/schemas/DataOrigin'
+
+    OriginMix:
+      type: object
+      description: Records per origin, like `{"LIVE_DIGITRAFFIC":20,"SIMULATED":1}`. Empty without records
+      additionalProperties:
+        type: integer
+
+    ReportSummary:
+      type: object
+      required: [shipsTracked, shipsHigh, shipsWithoutPort, shipsWithDelay, avgDelayHours, originMix, etaModelOrigin]
+      properties:
+        shipsTracked:
+          type: integer
+          description: Seen in the last 24 hours
+        shipsHigh:
+          type: integer
+        shipsWithoutPort:
+          type: integer
+          description: Scored, but the destination is not one of the known ports
+        shipsWithDelay:
+          type: integer
+          description: Ships behind `avgDelayHours`
+        avgDelayHours:
+          type: [number, 'null']
+          description: Predicted, over the ships that reported an arrival at a known port. Negative means early
+        originMix:
+          $ref: '#/components/schemas/OriginMix'
+        etaModelOrigin:
+          $ref: '#/components/schemas/EtaModelOrigin'
+
+    EtaModelOrigin:
+      oneOf:
+        - $ref: '#/components/schemas/DataOrigin'
+        - type: 'null'
+      description: Origin of the training data behind the predicted delays. Null when no model was used
+
+    PortRisk:
+      type: object
+      required: [locode, name, country, shipsTotal, shipsHigh, shipsMedium, avgDelayHours, waitingNow, originMix, dataOrigin, etaModelOrigin]
+      properties:
+        locode:
+          type: string
+        name:
+          type: string
+        country:
+          type: string
+          description: ISO 3166-1 alpha-2
+        shipsTotal:
+          type: integer
+          description: Scored ships on their way to this port
+        shipsHigh:
+          type: integer
+        shipsMedium:
+          type: integer
+        avgDelayHours:
+          type: [number, 'null']
+          description: Predicted. Negative means early
+        waitingNow:
+          type: [integer, 'null']
+          description: Latest count of ships at anchor, from today or yesterday
+        originMix:
+          $ref: '#/components/schemas/OriginMix'
+        dataOrigin:
+          description: Null for a port without ships and without a count
+          oneOf:
+            - $ref: '#/components/schemas/DataOrigin'
+            - type: 'null'
+        etaModelOrigin:
+          $ref: '#/components/schemas/EtaModelOrigin'
+
+    LateShip:
+      type: object
+      required: [mmsi, name, reportedEta, predictedEta, delayHours, riskScore, riskLevel, dataOrigin, etaModelOrigin]
+      properties:
+        mmsi:
+          $ref: '#/components/schemas/Mmsi'
+        name:
+          type: string
+          description: '`MMSI` and the number when the ship has no name'
+        reportedEta:
+          type: [string, 'null']
+          format: date-time
+        predictedEta:
+          type: [string, 'null']
+          format: date-time
+        delayHours:
+          type: number
+        riskScore:
+          type: number
+        riskLevel:
+          $ref: '#/components/schemas/RiskLevel'
+        dataOrigin:
+          $ref: '#/components/schemas/DataOrigin'
+        etaModelOrigin:
+          $ref: '#/components/schemas/EtaModelOrigin'
+
+    DelayGroup:
+      type: object
+      required: [kind, name, n, avgDelayHours, p90DelayHours, originMix, dataOrigin, etaModelOrigin]
+      properties:
+        kind:
+          type: string
+          enum: [ROUTE, CHOKEPOINT]
+          description: A voyage counts in its route and in each chokepoint on it
+        name:
+          type: string
+          examples: [Mundra to Jebel Ali]
+        n:
+          type: integer
+          description: Voyages behind the numbers
+        avgDelayHours:
+          type: number
+          description: Negative means early
+        p90DelayHours:
+          type: number
+          description: 90% of the voyages have a smaller delay. Says little when `n` is below 10
+        originMix:
+          $ref: '#/components/schemas/OriginMix'
+        dataOrigin:
+          $ref: '#/components/schemas/DataOrigin'
+        etaModelOrigin:
+          $ref: '#/components/schemas/EtaModelOrigin'
+
+    ScoreDay:
+      type: object
+      required: [day, locode, name, avgRisk, highCount, dataOrigin]
+      properties:
+        day:
+          type: string
+          format: date
+        locode:
+          type: string
+        name:
+          type: string
+        avgRisk:
+          type: number
+        highCount:
+          type: integer
+          description: Most ships with HIGH at the same time that day
         dataOrigin:
           $ref: '#/components/schemas/DataOrigin'
 

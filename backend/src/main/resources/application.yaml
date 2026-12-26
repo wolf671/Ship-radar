@@ -42,6 +42,7 @@ shipradar:
   admin:
     token: ${ADMIN_TOKEN:}
     ml-reader-password: ${ML_READER_PASSWORD:}
+    bi-reader-password: ${BI_READER_PASSWORD:}
   risk:
     enabled: true
     connect-timeout: 1s

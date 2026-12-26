@@ -1,77 +1,106 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal } from '@angular/core';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatSelectModule } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
+import { RouterLink } from '@angular/router';
+import { ApiClient } from '../../core/api/api-client';
+import { PortRisk } from '../../core/api/models';
 import { SystemStatusStore } from '../../core/api/system-status-store';
+import { everyMinute } from '../../shared/every-minute';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time-pipe';
 import { sourceState } from '../../shared/signals';
 import { EmptyState } from '../../shared/ui/empty-state';
+import { Loading } from '../../shared/ui/loading';
+import { ORIGIN_LABELS, OriginBadge } from '../../shared/ui/origin-badge';
+import { RiskBadge } from '../../shared/ui/risk-badge';
 import { StatusDot } from '../../shared/ui/status-dot';
+import { RiskPage } from '../risk/risk-page';
+import { ChartCard } from './chart-card';
+import { delayChart, originText, portsChart, trendChart } from './charts';
 
 @Component({
   selector: 'app-dashboard-page',
-  imports: [EmptyState, MatTableModule, RelativeTimePipe, StatusDot],
-  template: `
-    <h2>Services</h2>
-    <div class="services">
-      <app-status-dot name="Backend" [state]="store.backend()" />
-      <app-status-dot name="Database" [state]="store.database()" />
-      <app-status-dot name="ML service" [state]="store.ml()" />
-      @for (provider of store.status()?.providers; track provider.name) {
-        <app-status-dot
-          [name]="'Provider ' + provider.name"
-          [state]="provider.healthy ? 'up' : 'down'"
-        />
-      }
-    </div>
-
-    <h2>Data sources</h2>
-    @if (sources().length > 0) {
-      <div class="table-scroll">
-        <table mat-table [dataSource]="sources()" aria-label="Data sources">
-          <ng-container matColumnDef="source">
-            <th mat-header-cell *matHeaderCellDef>Source</th>
-            <td mat-cell *matCellDef="let s">
-              <app-status-dot [name]="s.source" [state]="state(s)" />
-            </td>
-          </ng-container>
-          <ng-container matColumnDef="success">
-            <th mat-header-cell *matHeaderCellDef>Last success</th>
-            <td mat-cell *matCellDef="let s">{{ s.lastSuccessAt | relativeTime }}</td>
-          </ng-container>
-          <ng-container matColumnDef="records">
-            <th mat-header-cell *matHeaderCellDef>Records</th>
-            <td mat-cell *matCellDef="let s">{{ s.recordsLastRun ?? '–' }}</td>
-          </ng-container>
-          <ng-container matColumnDef="error">
-            <th mat-header-cell *matHeaderCellDef>Last error</th>
-            <td mat-cell *matCellDef="let s">
-              @if (s.lastError) {
-                {{ s.lastError }} ({{ s.lastErrorAt | relativeTime }})
-              } @else {
-                None
-              }
-            </td>
-          </ng-container>
-          <tr mat-header-row *matHeaderRowDef="columns"></tr>
-          <tr mat-row *matRowDef="let row; columns: columns"></tr>
-        </table>
-      </div>
-    } @else {
-      <app-empty-state title="No data sources">None has reported yet.</app-empty-state>
-    }
-  `,
-  styles: `
-    .services {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px 24px;
-    }
-  `,
+  imports: [
+    ChartCard,
+    DatePipe,
+    EmptyState,
+    Loading,
+    MatFormFieldModule,
+    MatSelectModule,
+    MatTableModule,
+    OriginBadge,
+    RelativeTimePipe,
+    RiskBadge,
+    RiskPage,
+    RouterLink,
+    StatusDot,
+  ],
+  templateUrl: './dashboard-page.html',
+  styleUrl: './dashboard-page.scss',
   host: { class: 'page' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DashboardPage {
+  private readonly api = inject(ApiClient);
   protected readonly store = inject(SystemStatusStore);
   protected readonly sources = computed(() => this.store.status()?.dataSources ?? []);
+  protected readonly healthy = computed(
+    () => this.sources().filter((s) => sourceState(s) === 'up').length,
+  );
   protected readonly state = sourceState;
   protected readonly columns = ['source', 'success', 'records', 'error'];
+
+  private readonly summary = this.api.reportSummary();
+  protected readonly totals = computed(() =>
+    this.summary.hasValue() ? this.summary.value() : undefined,
+  );
+  protected readonly mix = computed(() => originText(this.totals()?.originMix ?? {}));
+  protected readonly modelNote = computed(() => {
+    const origin = this.totals()?.etaModelOrigin;
+    return origin
+      ? `The arrival model is trained on ${ORIGIN_LABELS[origin]} data.`
+      : 'Estimated from distance and mean speed.';
+  });
+
+  private readonly portsAtRisk = this.api.portsAtRisk();
+  protected readonly ports = computed(() =>
+    this.portsAtRisk.hasValue() ? this.portsAtRisk.value() : [],
+  );
+  protected readonly portsData = computed(() => portsChart(this.ports()));
+
+  /** Starts with the port with the most ships at risk, and then stays although the order changes. */
+  protected readonly locode = linkedSignal<PortRisk[], string | undefined>({
+    source: this.ports,
+    computation: (ports, previous) => previous?.value ?? ports[0]?.locode,
+  });
+  protected readonly port = computed(() => this.ports().find((p) => p.locode === this.locode()));
+  protected readonly portName = computed(() => this.port()?.name ?? 'the port');
+  protected readonly late = this.api.lateShips(this.locode);
+
+  private readonly trend = this.api.congestionTrend(this.locode);
+  private readonly days = computed(() => (this.trend.hasValue() ? this.trend.value() : []));
+  protected readonly waiting = computed(() =>
+    trendChart(this.days(), 'vesselsWaiting', 'Ships waiting'),
+  );
+  protected readonly calls = computed(() =>
+    trendChart(this.days(), 'portwatchCalls', 'Port calls'),
+  );
+
+  private readonly delays = this.api.delayByRoute();
+  private readonly groups = computed(() => (this.delays.hasValue() ? this.delays.value() : []));
+  protected readonly routes = computed(() => delayChart(this.groups(), 'ROUTE'));
+  protected readonly chokepoints = computed(() => delayChart(this.groups(), 'CHOKEPOINT'));
+
+  private readonly reports = [this.summary, this.portsAtRisk, this.late, this.trend, this.delays];
+  protected readonly failed = computed(() => this.reports.some((r) => r.error()));
+
+  constructor() {
+    everyMinute(() => this.reports.forEach((r) => r.reload()));
+  }
+
+  protected pick(name: string): void {
+    const port = this.ports().find((p) => p.name === name);
+    if (port) this.locode.set(port.locode);
+  }
 }
