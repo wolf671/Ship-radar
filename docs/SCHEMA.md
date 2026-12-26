@@ -274,6 +274,27 @@ Hours of delay against the reported arrival, per route and per chokepoint. Actua
 | `origin_mix` | text | yes |  |  |
 | `eta_model_origin` | text | yes |  | Origin of the training data behind the predicted delays. Null without any |
 
+## reporting.v_eta_accuracy (view)
+
+How far predictions of the arrival model were off, 3, 6, 12 and 24 hours before each arrival of the last 7 days. Simulated ships never queue, so their rows do not measure the model.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `mmsi` | integer | yes |  |  |
+| `vessel_name` | text | yes |  |  |
+| `port_locode` | text | yes |  |  |
+| `port_name` | text | yes |  |  |
+| `arrived_at` | timestamp with time zone | yes |  | From the port for live ships. Otherwise when the ship reached the port or its anchorage |
+| `hours_before` | integer | yes |  |  |
+| `predicted_at` | timestamp with time zone | yes |  |  |
+| `predicted_arrival` | timestamp with time zone | yes |  |  |
+| `reported_arrival` | timestamp with time zone | yes |  | What the crew reported at the time of the prediction |
+| `model_error_hours` | numeric | yes |  | Positive means that the ship arrived earlier than predicted |
+| `reported_error_hours` | numeric | yes |  | The same for the arrival that the crew reported |
+| `model_version` | text | yes |  |  |
+| `data_origin` | text | yes |  |  |
+| `eta_model_origin` | text | yes |  |  |
+
 ## reporting.v_port_risk_summary (view)
 
 One row per port: ships on their way to it with their risk, and the ships waiting there.

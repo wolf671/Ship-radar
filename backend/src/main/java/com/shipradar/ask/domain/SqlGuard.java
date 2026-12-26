@@ -33,7 +33,8 @@ public final class SqlGuard {
 
     public static final String SCHEMA = "reporting";
     public static final List<String> VIEWS = List.of("v_risk_flat", "v_port_risk_summary", "v_congestion_trend",
-            "v_delay_by_route", "v_vessel_latest", "v_score_history_daily");
+            "v_delay_by_route", "v_vessel_latest", "v_score_history_daily",
+            "v_eta_accuracy");
     /** None of them reads other data, waits, changes a setting or makes long texts out of short ones. */
     public static final List<String> FUNCTIONS = List.of("count", "sum", "avg", "min", "max", "stddev", "percentile_cont",
             "percentile_disc", "bool_and", "bool_or", "round", "floor", "ceil", "abs", "coalesce", "nullif", "greatest",

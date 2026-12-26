@@ -241,7 +241,7 @@ Tables are listed in [SCHEMA.md](SCHEMA.md), and the origin of the seed data in 
   into `audit_log`. Backend sets the actor at the start of each writing transaction. Changes made outside backend are
   logged under the database user.
 - **Retention:** `fn_purge_old_positions(hours)` trims `vessel_position`, 48 hours by default. Backend calls it every hour.
-- **Read-only roles:** `ml_reader` reads training data. `app_readonly` reads the six views in the schema `reporting` for `/ask`, and
+- **Read-only roles:** `ml_reader` reads training data. `app_readonly` reads the seven views in the schema `reporting` for `/ask`, and
   `bi_reader` reads the same views for BI tools. Backend switches their logins on. A session can turn `default_transaction_read_only` off, so grant these roles nothing but SELECT.
 
 ## Reports

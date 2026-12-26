@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Ship Risk Radar Backend API
-  version: 0.6.0
+  version: 0.7.0
   description: |
     Endpoints for the web app. Anything marked `x-planned` is not built yet, and is refined in the phase that builds it.
     `ContractTest` in backend compares everything else with the running API.
@@ -468,7 +468,7 @@ paths:
       operationId: ask
       summary: Answer a question from the data
       description: |
-        ml drafts the SQL. Backend accepts only a single SELECT over six allow-listed views and runs it with a
+        ml drafts the SQL. Backend accepts only a single SELECT over seven allow-listed views and runs it with a
         SELECT-only role in a read-only transaction, with a timeout of 5 seconds and a limit of 500 rows. Every question
         is written to the audit log with its SQL. See docs/SECURITY.md.
       requestBody:
@@ -594,6 +594,24 @@ paths:
                 items:
                   $ref: '#/components/schemas/DelayGroup'
 
+  /api/v1/reports/eta-accuracy:
+    get:
+      tags: [reports]
+      operationId: listEtaAccuracy
+      summary: Predicted against actual arrivals of the last 7 days
+      description: |
+        One record per time before arrival, live ships first. Live and other ships are never mixed: simulated ships
+        never wait in a queue, so their records do not measure the model.
+      responses:
+        '200':
+          description: Accuracy. Empty until a ship with a prediction has arrived
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EtaAccuracy'
+
   /api/v1/reports/score-history:
     get:
       tags: [reports]
@@ -640,8 +658,8 @@ paths:
           in: path
           required: true
           description: |
-            `v_risk_flat`, `v_vessel_latest`, `v_port_risk_summary`, `v_congestion_trend`, `v_delay_by_route` or
-            `v_score_history_daily`. Any other name returns 404.
+            `v_risk_flat`, `v_vessel_latest`, `v_port_risk_summary`, `v_congestion_trend`, `v_delay_by_route`,
+            `v_score_history_daily` or `v_eta_accuracy`. Any other name returns 404.
           schema:
             type: string
             pattern: '^v_[a-z_]{1,40}$'
@@ -1255,6 +1273,34 @@ components:
         p90DelayHours:
           type: number
           description: 90% of the voyages have a smaller delay. Says little when `n` is below 10
+        originMix:
+          $ref: '#/components/schemas/OriginMix'
+        dataOrigin:
+          $ref: '#/components/schemas/DataOrigin'
+        etaModelOrigin:
+          $ref: '#/components/schemas/EtaModelOrigin'
+
+    EtaAccuracy:
+      type: object
+      required: [hoursBefore, arrivals, modelErrorHours, modelBiasHours, reportedErrorHours, modelCloser, originMix, dataOrigin, etaModelOrigin]
+      properties:
+        hoursBefore:
+          type: integer
+          description: How long before the arrival the prediction was made, 3, 6, 12 or 24
+        arrivals:
+          type: integer
+        modelErrorHours:
+          type: number
+          description: Mean absolute error of the arrival model
+        modelBiasHours:
+          type: number
+          description: Mean error. Positive means that ships arrive earlier than predicted
+        reportedErrorHours:
+          type: number
+          description: Mean absolute error of what the crew reported at the time of the prediction
+        modelCloser:
+          type: integer
+          description: Arrivals for which the model was closer than the crew
         originMix:
           $ref: '#/components/schemas/OriginMix'
         dataOrigin:

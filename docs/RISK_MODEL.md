@@ -69,6 +69,9 @@ of each model in `ml/models/eta_lgbm/`. The vessel panel says "Model trained on 
 - **Train again:** see [ml/README.md](../ml/README.md). `--source auto` takes real arrivals as soon as there are 300.
 - **Test:** the last 20% of the arrival dates, used once after all choices. The settings were chosen with `GroupKFold` by vessel. No voyage is
   in both parts.
+- **Check it on real arrivals:** "Predicted and actual arrivals" on the dashboard. It takes the last prediction made at least 3, 6, 12 and 24 hours
+  before each arrival (at most an hour earlier) and compares it with the ETA that the crew reported at that moment. Live ships arrive when their
+  port says so, and only the five Finnish ports report that. Read it from about 30 arrivals on. It covers 7 days, because scores are deleted after that.
 - **Reasons** are SHAP values: how far an input moved the prediction from the average of the training data. They are not causes.
 - `data_origin` of a score says where the vessel's data comes from. The origin of the model is separate: `eta_model_origin`.
 

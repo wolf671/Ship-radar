@@ -6,6 +6,7 @@ import {
   Chokepoint,
   CongestionDay,
   DelayGroup,
+  EtaAccuracy,
   Explanation,
   LateShip,
   Page,
@@ -100,6 +101,10 @@ export class ApiClient {
       const locode = port();
       return locode ? silent(`${BASE}/reports/congestion-trend`, { locode }) : undefined;
     });
+  }
+
+  etaAccuracy() {
+    return httpResource<EtaAccuracy[]>(() => silent(`${BASE}/reports/eta-accuracy`));
   }
 
   delayByRoute() {

@@ -125,6 +125,15 @@
   />
 </div>
 
+<h2>Predicted and actual arrivals</h2>
+<p class="credit">
+  How far the arrival model was off, compared with what the crew reported at the same moment. Last 7
+  days.
+</p>
+@if (accuracy.hasValue()) {
+  <app-eta-accuracy-card [accuracy]="accuracy.value()" />
+}
+
 <app-risk-page />
 
 <h2>Services</h2>

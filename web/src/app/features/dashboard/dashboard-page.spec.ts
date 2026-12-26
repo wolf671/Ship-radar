@@ -3,10 +3,11 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CongestionDay, DelayGroup, LateShip, PortRisk } from '../../core/api/models';
+import { CongestionDay, DelayGroup, EtaAccuracy, LateShip, PortRisk } from '../../core/api/models';
 import { delayChart, originText, portsChart, trendChart } from './charts';
 import { DashboardPage } from './dashboard-page';
 import echarts from './echarts';
+import { EtaAccuracyCard } from './eta-accuracy-card';
 
 const port = (locode: string, name: string, changes: Partial<PortRisk> = {}): PortRisk => ({
   locode,
@@ -50,6 +51,18 @@ const DAY: CongestionDay = {
   portwatchCalls: null,
   source: 'ais',
   dataOrigin: 'SIMULATED',
+};
+
+const ACCURACY: EtaAccuracy = {
+  hoursBefore: 24,
+  arrivals: 5,
+  modelErrorHours: 7.6,
+  modelBiasHours: 7.5,
+  reportedErrorHours: 0,
+  modelCloser: 0,
+  originMix: { SIMULATED: 5 },
+  dataOrigin: 'SIMULATED',
+  etaModelOrigin: 'SYNTHETIC',
 };
 
 describe('DashboardPage', () => {
@@ -97,6 +110,7 @@ describe('DashboardPage', () => {
       port('FIHEL', 'Helsinki', { shipsTotal: 0, shipsHigh: 0, originMix: {} }),
     ]);
     answer('reports/delay-by-route', [GROUP]);
+    answer('reports/eta-accuracy', [ACCURACY]);
     await vi.waitFor(() => {
       fixture.detectChanges();
       answer('reports/late-ships?locode=LKCMB', [LATE]);
@@ -120,6 +134,12 @@ describe('DashboardPage', () => {
     expect(text()).toMatch(/2.4 h ?Over 4 ships. The arrival model is trained on SYNTHETIC data/);
     expect(text()).toContain('5 more ships have no known destination port');
     expect(text()).toContain('Data: Sri Lanka: SIMULATED · India: SIMULATED');
+  });
+
+  it('never presents simulated arrivals as the accuracy for real ships', () => {
+    expect(text()).toMatch(/Real ships ?No arrival to compare in the last 7 days/);
+    expect(text()).toMatch(/Simulated or recorded ships ?This shows that the check works, not how/);
+    expect(text()).toMatch(/24 h before ?5 ?7.6 h ?0 h ?0 of 5 ?7.5 h too late/);
   });
 
   it('leads from the port with the highest risk to its late ships and on to the vessel panel', () => {
@@ -148,6 +168,24 @@ describe('DashboardPage', () => {
     chart().trigger('click', { value: 3 });
     fixture.detectChanges();
     expect(text()).toContain('Late ships to Colombo');
+  });
+});
+
+describe('EtaAccuracyCard', () => {
+  const shown = (arrivals: number) => {
+    const fixture = TestBed.createComponent(EtaAccuracyCard);
+    fixture.componentRef.setInput('accuracy', [
+      { ...ACCURACY, arrivals, modelBiasHours: -1.5, dataOrigin: 'LIVE_DIGITRAFFIC' },
+    ]);
+    fixture.detectChanges();
+    return (fixture.nativeElement as HTMLElement).textContent;
+  };
+
+  it('judges real ships only with enough arrivals', () => {
+    expect(shown(29)).toContain('Too early to judge');
+    expect(shown(30)).not.toContain('Too early to judge');
+    expect(shown(30)).toContain('1.5 h too early');
+    expect(shown(30)).not.toContain('Simulated');
   });
 });
 

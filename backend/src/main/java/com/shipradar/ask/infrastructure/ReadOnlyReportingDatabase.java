@@ -41,7 +41,7 @@ class ReadOnlyReportingDatabase implements ReportingDatabase {
     private static final String QUERY_CANCELED = "57014";
     /** Their delays may come from the arrival model, so its training data counts as an origin too. */
     private static final Set<String> WITH_MODEL_ORIGIN = Set.of("v_risk_flat", "v_delay_by_route",
-            "v_port_risk_summary");
+            "v_port_risk_summary", "v_eta_accuracy");
 
     private final JdbcClient admin;
     private final String url;

@@ -18,6 +18,7 @@ import { StatusDot } from '../../shared/ui/status-dot';
 import { RiskPage } from '../risk/risk-page';
 import { ChartCard } from './chart-card';
 import { delayChart, originText, portsChart, trendChart } from './charts';
+import { EtaAccuracyCard } from './eta-accuracy-card';
 
 @Component({
   selector: 'app-dashboard-page',
@@ -25,6 +26,7 @@ import { delayChart, originText, portsChart, trendChart } from './charts';
     ChartCard,
     DatePipe,
     EmptyState,
+    EtaAccuracyCard,
     Loading,
     MatFormFieldModule,
     MatSelectModule,
@@ -92,7 +94,16 @@ export class DashboardPage {
   protected readonly routes = computed(() => delayChart(this.groups(), 'ROUTE'));
   protected readonly chokepoints = computed(() => delayChart(this.groups(), 'CHOKEPOINT'));
 
-  private readonly reports = [this.summary, this.portsAtRisk, this.late, this.trend, this.delays];
+  protected readonly accuracy = this.api.etaAccuracy();
+
+  private readonly reports = [
+    this.summary,
+    this.portsAtRisk,
+    this.late,
+    this.trend,
+    this.delays,
+    this.accuracy,
+  ];
   protected readonly failed = computed(() => this.reports.some((r) => r.error()));
 
   constructor() {

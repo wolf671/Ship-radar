@@ -2,6 +2,7 @@ package com.shipradar.report.infrastructure;
 
 import com.shipradar.common.infrastructure.Rows;
 import com.shipradar.report.api.DelayGroup;
+import com.shipradar.report.api.EtaAccuracy;
 import com.shipradar.report.api.LateShip;
 import com.shipradar.report.api.PortRisk;
 import com.shipradar.report.api.ReportSummary;
@@ -32,7 +33,8 @@ class JdbcReportQueries implements ReportQueries {
             "v_port_risk_summary", "port_locode",
             "v_congestion_trend", "port_locode, day, source",
             "v_delay_by_route", "kind, name",
-            "v_score_history_daily", "day, port_locode");
+            "v_score_history_daily", "day, port_locode",
+            "v_eta_accuracy", "arrived_at, mmsi, hours_before");
 
     private final JdbcClient jdbc;
 
@@ -91,6 +93,26 @@ class JdbcReportQueries implements ReportQueries {
                 .query((rs, row) -> new DelayGroup(Rows.enumValue(rs, "kind", DelayGroup.Kind.class), rs.getString("name"),
                         rs.getInt("n"), rs.getDouble("avg_delay_hours"), rs.getDouble("p90_delay_hours"), mix(rs),
                         Rows.origin(rs, "data_origin"), Rows.origin(rs, "eta_model_origin")))
+                .list();
+    }
+
+    @Override
+    public List<EtaAccuracy> etaAccuracy() {
+        return jdbc.sql("""
+                SELECT hours_before, count(*) AS arrivals, round(avg(abs(model_error_hours)), 1) AS model_error,
+                       round(avg(model_error_hours), 1) AS model_bias, round(avg(abs(reported_error_hours)), 1) AS reported_error,
+                       count(*) FILTER (WHERE abs(model_error_hours) < abs(reported_error_hours)) AS model_closer,
+                       reporting.origin_mix(array_agg(data_origin)) AS origin_mix,
+                       reporting.least_real(array_agg(DISTINCT data_origin)) AS data_origin,
+                       reporting.least_real(array_agg(DISTINCT eta_model_origin)) AS eta_model_origin
+                FROM reporting.v_eta_accuracy
+                GROUP BY data_origin LIKE 'LIVE%', hours_before
+                ORDER BY data_origin LIKE 'LIVE%' DESC, hours_before DESC
+                """)
+                .query((rs, row) -> new EtaAccuracy(rs.getInt("hours_before"), rs.getInt("arrivals"),
+                        rs.getDouble("model_error"), rs.getDouble("model_bias"), rs.getDouble("reported_error"),
+                        rs.getInt("model_closer"), mix(rs), Rows.origin(rs, "data_origin"),
+                        Rows.origin(rs, "eta_model_origin")))
                 .list();
     }
 

@@ -2,6 +2,15 @@
 
 ## Done
 
+**Predicted against actual arrivals (2026-12-26).** A check of the arrival model on the dashboard. See "Predicted arrival" in [RISK_MODEL.md](RISK_MODEL.md).
+
+**Not verified: a real arrival.** No live ship with a prediction has arrived here yet, so "Real ships" is empty. The live path is only tested with
+made-up port calls. To check: set `AIS_PROVIDER=digitraffic`, run start, and leave it running until ships have arrived in a Finnish port.
+
+- Database: view `v_eta_accuracy`. Also readable by "Ask", CSV and BI tools. Backend: `/api/v1/reports/eta-accuracy`. Web: a section on the dashboard.
+- First result, simulated ships only: 3 hours before arrival the model was 7 hours too late on average (6 arrivals), the crew's ETA exact. The
+  simulator has no queues or storms that slow ships down, and the training voyages do. This is not the accuracy for real ships.
+
 **Phase 10: BI views and dashboard (2026-12-26).** Reports for the dashboard, CSV files and BI tools, all from the same views. See [BI.md](BI.md).
 
 **Not verified: Power BI Desktop.** It was not available here. The login it needs, `bi_reader`, works with `psql` through `localhost:5433` and with
@@ -294,7 +303,7 @@ Docker Hub registry, docs.spring.io. Python versions came from endoflife.date.
 - PostgreSQL keeps its first password. After changing `POSTGRES_PASSWORD`, run reset.
 - Ports, chokepoints and risk weights are demo seed. Without the `demo` context these tables are empty.
 - Anchorages are made-up rectangles and chokepoint radii are estimates. `danish_straits` covers only the Oresund.
-- Contract lint passes with 15 warnings: no licence, localhost servers, and operations with no 4XX response.
+- Contract lint passes with 16 warnings: no licence, localhost servers, and operations with no 4XX response.
 
 ## How to verify
 
@@ -308,10 +317,10 @@ Docker Hub registry, docs.spring.io. Python versions came from endoflife.date.
 6. `docker compose exec db psql -U shipradar -d shipradar -c "select count(*) from port"` returns 12.
 7. `select count(*) from vessel_position` grows every 4 seconds, also without internet access.
 8. For live data set `AIS_PROVIDER=digitraffic` in `.env` and run start: over 100 vessels within 2 minutes.
-9. `curl -N http://localhost:8080/api/v1/stream/vessels` prints events. Swagger lists 23 paths.
+9. `curl -N http://localhost:8080/api/v1/stream/vessels` prints events. Swagger lists 24 paths.
 10. Click a suggestion on http://localhost:4200/ask: a table and the SQL appear, and a chart for most questions.
 11. http://localhost:4200/dashboard: click a port in the first chart, then a ship in the list. Its panel opens on the map.
 12. stop removes the containers and keeps the data. reset asks first, then deletes the data and starts again.
 
-Tests and lint: see "Tests" in the [README](../README.md). Expected: ml 139, backend 488 and web 75 tests pass, and contract
+Tests and lint: see "Tests" in the [README](../README.md). Expected: ml 139, backend 489 and web 77 tests pass, and contract
 lint exits with code 0.

@@ -59,6 +59,7 @@ class MigrationTest {
             liquibase.update(demo, new LabelExpression());
             int applied = count(db, "databasechangelog");
 
+            liquibase.rollback(1, demo, new LabelExpression());
             liquibase.rollback(4, demo, new LabelExpression());
             // The views of 0020 are back, with their old columns and the grant
             assertThat(db.sql("SELECT has_table_privilege('app_readonly', 'reporting.v_port_risk_summary', 'SELECT')"

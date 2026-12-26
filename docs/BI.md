@@ -10,6 +10,7 @@ The dashboard, the CSV files and BI tools read the same views in the schema `rep
 | `v_congestion_trend` | port, day and source, 90 days | Lines per port. Filter on `source` |
 | `v_delay_by_route` | route or chokepoint | Average delay. Filter on `kind` |
 | `v_score_history_daily` | port and day | Risk over time |
+| `v_eta_accuracy` | arrival and time before it (3, 6, 12, 24 hours), 7 days | Error of the arrival model against the crew's ETA |
 | `v_vessel_latest` | ship seen in the last 24 hours | Latest position |
 
 ## Read the numbers correctly
@@ -18,6 +19,8 @@ The dashboard, the CSV files and BI tools read the same views in the schema `rep
   `origin_mix` counts the origins behind a total, like `LIVE_DIGITRAFFIC 20, SIMULATED 1`.
 - **Predicted delays** come from a model trained on synthetic voyages while `eta_model_origin` is `SYNTHETIC`. Also show the number of voyages
   (`n`): with one or two, an average says little.
+- **`v_eta_accuracy`: only the `LIVE_*` rows measure the model.** Simulated ships are never slowed down by queues or storms, so the model predicts them
+  too late.
 - Do not add up `n` over `v_delay_by_route`: a voyage counts in its route and in every chokepoint on it.
 - Only 12 ports are known. Ships to other places have no `dest_locode` and are missing in the views per port.
 - `median_wait_hours` is always empty. Nothing calculates it yet.
@@ -30,7 +33,7 @@ a spreadsheet would run as a formula, such as a ship name that starts with `=`, 
 
 ## Switch the login on
 
-BI tools log in as `bi_reader`. It can read these six views and nothing else. The login is off until it has a password:
+BI tools log in as `bi_reader`. It can read these seven views and nothing else. The login is off until it has a password:
 
 1. Set `BI_READER_PASSWORD` in `.env` to a password of your own.
 2. Run start again.

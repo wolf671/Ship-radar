@@ -186,6 +186,21 @@ export interface DelayGroup {
   etaModelOrigin: DataOrigin | null;
 }
 
+/** Predicted against actual arrivals. Live and other ships never share a record. */
+export interface EtaAccuracy {
+  hoursBefore: number;
+  arrivals: number;
+  modelErrorHours: number;
+  /** Positive: ships arrive earlier than predicted. */
+  modelBiasHours: number;
+  reportedErrorHours: number;
+  /** Arrivals for which the model was closer than the crew. */
+  modelCloser: number;
+  originMix: OriginMix;
+  dataOrigin: DataOrigin;
+  etaModelOrigin: DataOrigin | null;
+}
+
 export interface CongestionDay {
   day: string;
   vesselsWaiting: number | null;

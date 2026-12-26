@@ -57,6 +57,11 @@ class ReportController {
         return reports.delayByRoute();
     }
 
+    @GetMapping("/eta-accuracy")
+    List<EtaAccuracy> etaAccuracy() {
+        return reports.etaAccuracy();
+    }
+
     @GetMapping("/score-history")
     List<ScoreDay> scoreHistory(@RequestParam(required = false) @Pattern(regexp = LOCODE) String locode,
             @RequestParam(defaultValue = "30") @Min(1) @Max(365) int days) {

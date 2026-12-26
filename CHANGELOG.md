@@ -5,6 +5,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Dashboard section "Predicted and actual arrivals": how far the arrival model and the crew were off, 3 to 24 hours before each arrival of the
+  last 7 days. Real and simulated ships are never mixed. `GET /api/v1/reports/eta-accuracy`, view `v_eta_accuracy`.
 - Phase 10: dashboard with key figures, ships at risk by port, late ships per port that lead to the vessel panel, congestion per port, and average
   delay by route and chokepoint. Every chart names its data origins and has a table and a CSV download.
 - `GET /api/v1/reports/*`: seven read-only reports, one of them CSV files of the reporting views.

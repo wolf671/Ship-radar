@@ -1,6 +1,7 @@
 package com.shipradar.report.application;
 
 import com.shipradar.report.api.DelayGroup;
+import com.shipradar.report.api.EtaAccuracy;
 import com.shipradar.report.api.LateShip;
 import com.shipradar.report.api.PortRisk;
 import com.shipradar.report.api.ReportSummary;
@@ -19,6 +20,9 @@ public interface ReportQueries {
     List<LateShip> lateShips(String locode);
 
     List<DelayGroup> delayByRoute();
+
+    /** Predicted against actual arrivals of the last 7 days: live ships first, then the longest time before arrival. */
+    List<EtaAccuracy> etaAccuracy();
 
     /** @param locode null for all ports */
     List<ScoreDay> scoreHistory(String locode, int days);

@@ -21,12 +21,12 @@ What protects the parts that use an LLM or run generated SQL. There is no login:
 The SQL is untrusted, whoever wrote it: an LLM can be wrong or be talked into something. ml only writes it. Backend checks and runs it.
 
 1. **`SqlGuard`** parses the query with JSqlParser and refuses everything it does not know.
-   - One plain SELECT of at most 4,000 characters over the six `reporting` views. `WITH` only when each part is a SELECT.
+   - One plain SELECT of at most 4,000 characters over the seven `reporting` views. `WITH` only when each part is a SELECT.
    - No comments, semicolons, UNION, `SELECT INTO`, row locks, table functions or system columns.
    - Functions and types come from a list of allowed ones. So `pg_sleep`, `pg_read_file`, `dblink`, `lo_*` and `set_config` are refused, as is
      every function that nobody thought of.
    - What runs is the parsed query written out again, not the original text.
-2. **The role `app_readonly`** can SELECT from these six views and nothing else, not even the tables behind them. Backend logs in as this
+2. **The role `app_readonly`** can SELECT from these seven views and nothing else, not even the tables behind them. Backend logs in as this
    role with its own two connections. It does not use `SET ROLE`, which a query could undo.
    - Backend sets a random password when it first needs the login, and keeps it in memory only. Two backends on one database would lock each
      other out.
@@ -38,9 +38,9 @@ Tests attack each layer alone: `SqlGuardTest`, and `ReadOnlyReportingDatabaseTes
 
 ## Reports and BI tools
 
-- `bi_reader`, for Power BI and Metabase, can SELECT from the same six views and nothing else. It can log in only while `BI_READER_PASSWORD` is set.
+- `bi_reader`, for Power BI and Metabase, can SELECT from the same seven views and nothing else. It can log in only while `BI_READER_PASSWORD` is set.
   Limits: 60 seconds per query, 1 GB of temporary files, 20 connections. A session can lift the first one, but not its missing rights.
-- `/api/v1/reports/{view}.csv` knows six names. Any other returns 404 and never reaches the SQL.
+- `/api/v1/reports/{view}.csv` knows seven names. Any other returns 404 and never reaches the SQL.
 - Text in a CSV that starts with `=`, `+`, `-` or `@` gets an apostrophe in front, because ships choose their own names and a spreadsheet would run it.
 - Metabase is off by default, listens on this computer only and has its own login. It stores the password of `bi_reader` in its volume.
 

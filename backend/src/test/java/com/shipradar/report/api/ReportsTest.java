@@ -67,6 +67,7 @@ class ReportsTest {
         }
         jdbc.sql("DELETE FROM port_congestion_daily").update();
         jdbc.sql("DELETE FROM risk_daily").update();
+        jdbc.sql("DELETE FROM port_call WHERE source = 't'").update();
     }
 
     private void ship(int mmsi, String name, String origin, double lat, double lon, int score, String level, Double delay,
@@ -145,6 +146,53 @@ class ReportsTest {
         assertThat(read("score-history?locode=INNSA", "$")).isEqualTo(List.of());
     }
 
+    /** A score of a ship that left 50 days ago, some hours ago, with the arrivals that it expected in hours from then. */
+    private void prediction(int mmsi, double hoursAgo, double eta, double delay, String model) {
+        jdbc.sql("""
+                INSERT INTO risk_score (mmsi, scored_at, risk_score, risk_level, components, top_reason, anomaly_flag, anomaly_reasons,
+                                        model_version, scorer, data_origin, eta_hours, delay_hours, eta_model_origin)
+                SELECT mmsi, now() - ? * interval '1 hour', 5, 'LOW', '{}', 't', false, '[]', 'v', 'ML', data_origin, ?, ?, ?
+                FROM vessel WHERE mmsi = ?
+                """).params(hoursAgo, eta, delay, model, mmsi).update();
+    }
+
+    private void portCall(Integer mmsi, Integer imo, String port, double hoursAgo) {
+        jdbc.sql("""
+                INSERT INTO port_call (source, source_id, mmsi, imo, port_locode, ata, data_origin)
+                VALUES ('t', gen_random_uuid()::text, ?, ?, ?, now() - ? * interval '1 hour', 'LIVE_DIGITRAFFIC')
+                """).param(mmsi).param(imo).param(port).param(hoursAgo).update();
+    }
+
+    @Test
+    void etaAccuracyComparesTheModelWithTheCrewAtTheSameMoment() throws Exception {
+        jdbc.sql("UPDATE voyage SET started_at = now() - interval '49 days' WHERE status = 'UNDERWAY'").update();
+        // Ship 1 berthed 10 hours ago, by its port. The model was 2 hours late, the crew 1 hour early
+        portCall(1, null, "INMUN", 10);
+        prediction(1, 16.5, 8.5, 3, "SYNTHETIC");
+        // Too long before the arrival, and a prediction without the model
+        prediction(1, 18, 90, 0, "SYNTHETIC");
+        prediction(1, 13.1, 90, 0, null);
+        // Ship 3 is only known by its IMO number. The model was exact, the crew 4 hours early
+        jdbc.sql("UPDATE vessel SET imo = 9 WHERE mmsi = 3").update();
+        portCall(null, 9, "INMUN", 10);
+        prediction(3, 16.2, 6.2, 4, "SYNTHETIC");
+        // Another port, and a second visit that the prediction was not for
+        portCall(3, null, "INNSA", 10);
+        portCall(1, null, "INMUN", 1);
+        assertThat(read("eta-accuracy", "$[*]['hoursBefore','arrivals','modelErrorHours','modelBiasHours','reportedErrorHours',"
+                + "'modelCloser','dataOrigin']")).hasToString("[{\"hoursBefore\":6,\"arrivals\":2,\"modelErrorHours\":1.0,"
+                        + "\"modelBiasHours\":1.0,\"reportedErrorHours\":2.5,\"modelCloser\":1,\"dataOrigin\":\"LIVE_DIGITRAFFIC\"}]");
+
+        // A simulated ship counts from its own voyage, in a record of its own. The voyage of a live ship does not count
+        jdbc.sql("UPDATE voyage SET status = 'ARRIVED', actual_arrival = now() - interval '2 hours' WHERE mmsi IN (2, 3)"
+                + " AND status = 'UNDERWAY'").update();
+        prediction(2, 5.5, 10.5, 7, "SYNTHETIC");
+        assertThat(read("eta-accuracy", "$[*]['hoursBefore','arrivals','modelErrorHours','dataOrigin']")).hasToString(
+                "[{\"hoursBefore\":6,\"arrivals\":2,\"modelErrorHours\":1.0,\"dataOrigin\":\"LIVE_DIGITRAFFIC\"},"
+                        + "{\"hoursBefore\":3,\"arrivals\":1,\"modelErrorHours\":7.0,\"dataOrigin\":\"SIMULATED\"}]");
+        assertThat(response("v_eta_accuracy.csv").getContentAsString().lines()).hasSize(4);
+    }
+
     @Test
     void congestionTrendKeepsTheSourcesApart() throws Exception {
         assertThat(read("congestion-trend?locode=INMUN", "$[*]['vesselsWaiting','portwatchCalls','dataOrigin']")).hasToString(
@@ -163,7 +211,8 @@ class ReportsTest {
             assertThat(response.getHeader("Content-Disposition")).isEqualTo("attachment; filename=\"" + view + ".csv\"");
             List<String> lines = response.getContentAsString().lines().toList();
             assertThat(lines.getFirst()).as(view).contains("data_origin");
-            assertThat(lines).as(view).hasSizeGreaterThan(1);
+            // Its rows need an arrival: see etaAccuracyComparesTheModelWithTheCrewAtTheSameMoment
+            assertThat(lines).as(view).hasSizeGreaterThan(view.equals("v_eta_accuracy") ? 0 : 1);
         }
         assertThat(response("v_risk_flat.csv").getContentAsString()).contains("\r\n1,\"'=LATE, \"\"ONE\"\"\",70,26.3,56.8,")
                 .contains(",-3.0,50");
