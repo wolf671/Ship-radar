@@ -1,0 +1,66 @@
+<h2>Coverage</h2>
+<p class="lead">This app shows ships heard by free shore receivers. It is not every ship at sea.</p>
+@if (off(); as reason) {
+  <div class="panel card" role="status">
+    <strong>Open Waters AIS sends no ships now.</strong> {{ reason }}
+  </div>
+}
+<div class="panel card table-scroll">
+  @if (areas.hasValue() && areas.value().length > 0) {
+    <table class="table" aria-label="Ships heard per area">
+      <thead>
+        <tr>
+          <th scope="col">Area</th>
+          <th scope="col" class="number">Live ships, last 30 minutes</th>
+          <th scope="col">Heard by</th>
+          <th scope="col" class="number">Simulated ships</th>
+          <th scope="col">Last live position</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (area of areas.value(); track area.id) {
+          <tr>
+            <td>{{ area.name }}</td>
+            <td class="number">{{ area.ships | number }}</td>
+            <td>
+              <ul>
+                @for (source of receivers(area.sources); track source.source) {
+                  <li>
+                    {{ source.source }}: {{ source.ships | number }}
+                    <app-origin-badge [origin]="source.dataOrigin" />
+                  </li>
+                } @empty {
+                  <li>Nobody</li>
+                }
+              </ul>
+            </td>
+            <td class="number">
+              {{ area.simulatedShips | number }}
+              @if (area.simulatedShips) {
+                <app-origin-badge origin="SIMULATED" />
+              }
+            </td>
+            <td>
+              {{ area.lastUpdate ? (area.lastUpdate | relativeTime) : 'None in 24 hours' }}
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  } @else if (areas.error()) {
+    <app-error-state what="Coverage" (retry)="areas.reload()" />
+  } @else if (areas.hasValue()) {
+    <app-empty-state title="No areas">There is nothing to report.</app-empty-state>
+  } @else {
+    <app-loading />
+  }
+</div>
+<p class="note">
+  A ship counts once, for the receiver of its latest position. An area with fewer than 10 live ships
+  also shows simulated ones, always with their badge.
+</p>
+<p class="credit">
+  AIS: <app-open-waters-credit /> Baltic: source
+  <a href="https://www.digitraffic.fi/en/">Fintraffic / digitraffic.fi</a>, license
+  <a href="https://creativecommons.org/licenses/by/4.0/">CC 4.0 BY</a>.
+</p>

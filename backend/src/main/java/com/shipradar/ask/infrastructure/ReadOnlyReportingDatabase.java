@@ -26,6 +26,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.JdbcTransactionManager;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionException;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -45,12 +47,16 @@ class ReadOnlyReportingDatabase implements ReportingDatabase {
 
     private final JdbcClient admin;
     private final String url;
+    private final TransactionTemplate ownTransaction;
     private HikariDataSource pool;
     private String description;
 
-    ReadOnlyReportingDatabase(JdbcClient admin, JdbcConnectionDetails connection) {
+    ReadOnlyReportingDatabase(JdbcClient admin, JdbcConnectionDetails connection,
+            PlatformTransactionManager transactions) {
         this.admin = admin;
         this.url = connection.getJdbcUrl();
+        this.ownTransaction = new TransactionTemplate(transactions);
+        this.ownTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     @Override
@@ -144,7 +150,9 @@ class ReadOnlyReportingDatabase implements ReportingDatabase {
             // Letters, digits, - and _ only, so it needs no quoting
             String password = Base64.getUrlEncoder().withoutPadding().encodeToString(random);
             try {
-                admin.sql("ALTER ROLE " + ROLE + " LOGIN PASSWORD '" + password + "'").update();
+                // The login below needs it committed, also when the caller has a transaction or rolls it back
+                ownTransaction.executeWithoutResult(tx ->
+                        admin.sql("ALTER ROLE " + ROLE + " LOGIN PASSWORD '" + password + "'").update());
             } catch (DataAccessException e) {
                 // Its message holds the statement, and with it the password
                 log.warn("The login of {} could not be set ({})", ROLE, e.getClass().getSimpleName());

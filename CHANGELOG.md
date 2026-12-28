@@ -33,6 +33,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The migration empties the ETAs and predicted hours of simulated ships that were stored on the old clock.
 
 ### Fixed
+- A download from GitHub did not build: `.gitignore` left out the source of the page "Coverage".
+- The password of `app_readonly` is saved in a transaction of its own. Before, "Ask" failed in tests when another transaction was rolled back.
 - The distance left of simulated ships was divided by `SIM_SPEEDUP`: 312 nm instead of 3,121 nm.
 - The distance left of live ships could be a few nautical miles below the straight line to the port.
 - "Average predicted delay" was -521 hours with live ships. Old ETAs that crews never updated were read as months ahead. They now count as
