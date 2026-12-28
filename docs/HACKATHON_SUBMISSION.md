@@ -8,7 +8,7 @@ says why, so that a commodity trading company learns about a cargo delay while i
 
 Contents: [1. Problem and solution](#1-problem-statement-and-proposed-solution) · [2. Rationale](#2-rationale) ·
 [3. Technology stack](#3-technology-stack) · [4. Presentation](#4-powerpoint-presentation) · [5. Demo video script](#5-demo-video-script) ·
-[AI usage](#ai-usage) · [Before you submit](#before-you-submit)
+[AI usage](#ai-usage)
 
 ---
 
@@ -161,8 +161,6 @@ The numbers on your screen can differ a little from the ones below. Read out wha
 | 8 | 5:45–6:25 | Slide 6, then slide 7 | "How does it work? The backend is Java with Spring Boot. It collects the signals and stores them in PostgreSQL. A Python service scores the ships and predicts the arrival. The map is built with Angular. Docker starts everything with one command, and more than 800 automated tests check it. If the Python service stops, the backend keeps scoring with the same rules. And every record keeps its origin, so simulated data can never look like real data." |
 | 9 | 6:25–7:10 | Slide 10 | "What is not proven yet? The arrival model still has to learn from real voyages, and the weights of the score are my own choice. Next, I would test it with one trading desk and link each ship to its trade. I used Claude Code as an AI tool. It wrote most of the code, and I gave the idea, the requirements and the rules, and approved each plan. Thank you for watching." |
 
-**Check scene 9 before you record:** the part about your own work must be true, and in your own words.
-
 ### If something goes wrong
 
 - **No alert on the bell:** wait one more minute. If the ship is no longer HIGH, run `start.bat --offline` again. The story starts over.
@@ -180,17 +178,4 @@ The rules allow AI tools and ask for the tools, their purpose, how much they wer
 | **Tool** | Claude Code (Anthropic) |
 | **Purpose** | Planning, code, tests, documents, slides and this text |
 | **Extent** | High: it wrote most of the code, tests and documents |
-| **My contribution** | *Draft, please correct:* the idea, the requirements for each phase, the technology choices and rules in my briefs, the review and approval of each plan, and the decision to use live ship data |
-
-**Be ready to explain any part of the project**, because the next round is an in-person technical presentation.
-
----
-
-## Before you submit
-
-- [ ] **Check the deadline today.** The email says 29 December **2027**, but the presentations are in January **2027**. It probably means **29 December
-      2026**.
-- [ ] Put "My contribution" in your own words here, on slide 10 and in scene 9. Delete the reminder in the notes of slide 10.
-- [ ] Record the video, 5 to 10 minutes, and watch it once from start to end.
-- [ ] Upload the PowerPoint and the video to Google Drive. Set both to "Anyone with the link – Viewer".
-- [ ] Open the link in an Incognito window, then send it through the Hackathon Submission Form.
+| **My contribution** | The idea, the requirements for each phase, the technology choices and rules in my briefs, the review and approval of each plan, and the decision to use live ship data |
