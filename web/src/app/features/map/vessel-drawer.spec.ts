@@ -1,8 +1,11 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RiskScore, VesselDetail } from '../../core/api/models';
-import { summary, update } from '../../testing/fakes';
-import { VesselPanel } from './vessel-panel';
+import { stubBrowser, summary, update } from '../../testing/fakes';
+import { VesselDrawer } from './vessel-drawer';
+import { levelChanges } from './vessel-history';
 
 const DETAIL: VesselDetail = {
   ...summary(999000001, { name: 'DEMO TRADER' }),
@@ -12,6 +15,8 @@ const DETAIL: VesselDetail = {
   draughtM: 11,
   destination: 'NHAVA SHEVA',
   destLocode: 'INNSA',
+  remainingNm: 1234.4,
+  simulatedClock: null,
   reportedEta: '2026-12-26T06:30:00Z',
   predictedEta: null,
 };
@@ -33,8 +38,8 @@ const RISK: RiskScore = {
   dataOrigin: 'SYNTHETIC',
 };
 
-describe('VesselPanel', () => {
-  let fixture: ComponentFixture<VesselPanel>;
+describe('VesselDrawer', () => {
+  let fixture: ComponentFixture<VesselDrawer>;
   const element = () => fixture.nativeElement as HTMLElement;
   const text = () => element().textContent!.replace(/\s+/g, ' ');
   const show = (vessel: VesselDetail | undefined, inputs: Record<string, unknown> = {}) => {
@@ -43,20 +48,38 @@ describe('VesselPanel', () => {
     fixture.detectChanges();
   };
 
+  const open = (tab: string) => {
+    [...element().querySelectorAll<HTMLElement>('[role=tab]')]
+      .find((t) => t.textContent!.trim() === tab)!
+      .click();
+    fixture.detectChanges();
+  };
+
   beforeEach(() => {
-    fixture = TestBed.createComponent(VesselPanel);
+    stubBrowser();
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    fixture = TestBed.createComponent(VesselDrawer);
   });
+
+  afterEach(() => vi.unstubAllGlobals());
 
   it('shows the vessel before it has a score', () => {
     show(DETAIL);
     expect(text()).toContain('DEMO TRADER');
     expect(text()).toContain('MMSI 999000001');
     expect(text()).toContain('SIMULATED');
-    expect(text()).toContain('NHAVA SHEVA (INNSA)');
     expect(text()).toMatch(/Reported ETA\s*26 Dec, 06:30 UTC/);
+    expect(text()).not.toContain('Simulated clock');
     expect(text()).toContain('Predicted ETA Not available');
     expect(text()).toContain('Not scored yet');
     expect(element().querySelector('app-risk-gauge')).toBeNull();
+    open('Voyage');
+    expect(text()).toContain('NHAVA SHEVA (INNSA)');
+    expect(text()).toMatch(/Distance left\s*1,234 nm/);
+    open('Why');
+    expect(text()).toContain('There is no score to explain yet');
   });
 
   it('shows the explanation in place of the main reason and says when an AI wrote it', () => {
@@ -80,7 +103,7 @@ describe('VesselPanel', () => {
     show({ ...DETAIL, risk: RISK, predictedEta: '2026-12-26T12:30:00Z' });
     const gauge = element().querySelector('[role=meter]')!;
     expect(gauge.getAttribute('aria-valuenow')).toBe('82');
-    expect(gauge.querySelector('.value')!.getAttribute('stroke')).toBe('#c62828');
+    expect(gauge.querySelector('.value')!.getAttribute('style')).toContain('--risk-high');
     expect(text()).toContain('HIGH');
     expect(text()).toContain('SYNTHETIC');
     expect(text()).toContain('Port is congested');
@@ -89,6 +112,7 @@ describe('VesselPanel', () => {
 
   it('shows what adds to the score, the largest part first, and who scored it', () => {
     show({ ...DETAIL, risk: RISK });
+    open('Why');
     const parts = [...element().querySelectorAll('.parts li')];
     expect(parts.map((p) => p.textContent!.trim().replace(/\s+/g, ' '))).toEqual([
       'Port congestion25.0',
@@ -107,6 +131,7 @@ describe('VesselPanel', () => {
       ...DETAIL,
       risk: { ...RISK, scorer: 'RULE_FALLBACK', anomalyFlag: true, anomalyReasons },
     });
+    open('Why');
     expect(text()).toContain('Scored by RULE_FALLBACK, model rule-1');
     const items = [...element().querySelectorAll('.anomalies li')].map((li) => li.textContent);
     expect(items).toEqual(anomalyReasons);
@@ -117,10 +142,13 @@ describe('VesselPanel', () => {
     const risk: RiskScore = { ...RISK, scorer: 'ML', etaReasons, etaModelOrigin: 'SYNTHETIC' };
     show({ ...DETAIL, risk, predictedEta: '2026-12-26T12:30:00Z' });
     expect(text()).toMatch(/Reported ETA\s*26 Dec, 06:30 UTC/);
-    expect(text()).toMatch(/Predicted ETA\s*26 Dec, 12:30 UTC \(6 h later than reported\)/);
+    expect(text()).toMatch(/Predicted ETA\s*26 Dec, 12:30 UTC\s*Delay\s*6 h later than reported/);
+    open('Why');
     const items = [...element().querySelectorAll('.reasons li')].map((li) => li.textContent);
     expect(items).toEqual(etaReasons);
-    expect(text()).toContain('Model trained on synthetic data');
+    expect(text()).toContain(
+      'Trained on synthetic voyages. Accuracy on real voyages has not been measured. Not for navigation.',
+    );
 
     show({
       ...DETAIL,
@@ -133,23 +161,43 @@ describe('VesselPanel', () => {
 
   it('says when the arrival is only an estimate from distance and speed', () => {
     show({ ...DETAIL, risk: RISK, predictedEta: '2026-12-26T12:30:00Z' });
+    open('Why');
     expect(text()).toContain('Remaining distance at the mean speed of the last 6 hours');
     expect(element().querySelector('.reasons')).toBeNull();
     show({ ...DETAIL, risk: RISK });
-    expect(text()).not.toContain('Why this prediction');
+    expect(text()).not.toContain('Why this arrival');
   });
 
   it.each([
-    [-3, '(3 h earlier than reported)'],
-    [0.4, '(as reported)'],
-    [100, '(4 days later than reported)'],
+    [-3, '3 h earlier than reported'],
+    [0.4, 'As reported'],
+    [100, '4 days later than reported'],
   ])('puts a delay of %s hours into words', (delayHours, expected) => {
     show({ ...DETAIL, risk: { ...RISK, delayHours }, predictedEta: '2026-12-26T12:30:00Z' });
     expect(text()).toContain(expected);
   });
 
+  it('says so when the distance is not known', () => {
+    show({ ...DETAIL, remainingNm: null });
+    open('Voyage');
+    expect(text()).toMatch(/Distance left\s*Distance unknown/);
+  });
+
+  it('shows the simulated date beside the ETAs of a simulated vessel', () => {
+    show({
+      ...DETAIL,
+      simulatedClock: { time: '2027-01-04T18:20:00Z', speedup: 10 },
+      reportedEta: '2027-01-12T06:30:00Z',
+      predictedEta: '2027-01-12T12:30:00Z',
+    });
+    expect(text()).toMatch(/Date now\s*4 Jan 2027, 18:20 UTC\s*Simulated clock, 10x speed/);
+    expect(text()).toMatch(/Reported ETA\s*12 Jan 2027, 06:30 UTC/);
+    expect(text()).toMatch(/Predicted ETA\s*12 Jan 2027, 12:30 UTC/);
+  });
+
   it('prefers the live speed', () => {
     show(DETAIL, { live: { ...update(999000001, { sog: 17.25 }), name: null, lengthM: null } });
+    open('Voyage');
     expect(text()).toMatch(/Speed\s*17\.3 kn/);
   });
 
@@ -163,11 +211,40 @@ describe('VesselPanel', () => {
     show(undefined);
     expect(element().querySelector('app-loading')).not.toBeNull();
     show(undefined, { failed: true });
-    expect(text()).toContain('Vessel not available');
+    expect(text()).toContain('Ship not available');
 
     const closed = vi.fn();
     fixture.componentInstance.closed.subscribe(closed);
     element().querySelector<HTMLButtonElement>('button.close')!.click();
     expect(closed).toHaveBeenCalledOnce();
+    element().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(closed).toHaveBeenCalledTimes(2);
+  });
+
+  it('says what to do when there is no history or it cannot be loaded', async () => {
+    const http = TestBed.inject(HttpTestingController);
+    const url = '/api/v1/vessels/999000001/scores?hours=24';
+    show(DETAIL);
+    http.expectNone(url);
+    open('History');
+    expect(element().querySelector('app-loading')).not.toBeNull();
+    http.expectOne(url).flush('', { status: 500, statusText: 'Server Error' });
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(text()).toContain('It could not be loaded');
+    });
+    element().querySelector<HTMLButtonElement>('app-vessel-history button')!.click();
+    fixture.detectChanges();
+    http.expectOne(url).flush([]);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(text()).toContain('No scores yet');
+    });
+  });
+
+  it('lists only the scores where the level changed, newest first', () => {
+    const score = (ts: string, riskLevel: RiskScore['riskLevel']) => ({ ...RISK, ts, riskLevel });
+    const scores = [score('1', 'LOW'), score('2', 'LOW'), score('3', 'HIGH'), score('4', 'LOW')];
+    expect(levelChanges(scores).map((s) => s.ts)).toEqual(['4', '3', '1']);
   });
 });

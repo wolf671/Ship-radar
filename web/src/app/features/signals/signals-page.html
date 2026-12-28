@@ -1,94 +1,101 @@
 <h2>Risk signals</h2>
-<p>
+<p class="lead">
   What is valid now, most severe first. News titles come from other websites and are not checked.
 </p>
-<mat-chip-listbox
-  multiple
-  aria-label="Signal type"
-  [value]="selected()"
-  (change)="selected.set($event.value ?? [])"
->
+<div class="chips" role="group" aria-label="Type of signal">
   @for (type of types; track type.type) {
-    <mat-chip-option [value]="type.type">{{ type.label }}</mat-chip-option>
+    <button
+      type="button"
+      class="chip"
+      [attr.aria-pressed]="selected().includes(type.type)"
+      (click)="toggle(type.type)"
+    >
+      <span [class]="type.icon" [style.color]="type.color" aria-hidden="true"></span>
+      {{ type.label }}
+    </button>
   }
-</mat-chip-listbox>
-@if (filtered().length > 0) {
-  <div class="table-scroll">
-    <table mat-table [dataSource]="rows()" [trackBy]="byId" aria-label="Risk signals">
-      <ng-container matColumnDef="type">
-        <th mat-header-cell *matHeaderCellDef>Type</th>
-        <td mat-cell *matCellDef="let s">{{ labels[s.type] }}</td>
-      </ng-container>
-      <ng-container matColumnDef="severity">
-        <th mat-header-cell *matHeaderCellDef>Severity</th>
-        <td mat-cell *matCellDef="let s">{{ s.severity | percent }}</td>
-      </ng-container>
-      <ng-container matColumnDef="title">
-        <th mat-header-cell *matHeaderCellDef>Signal</th>
-        <td mat-cell *matCellDef="let s">
-          @if (s.url) {
-            <a [href]="s.url" target="_blank" rel="noopener noreferrer nofollow">{{ s.title }}</a>
-          } @else {
-            {{ s.title }}
-          }
-        </td>
-      </ng-container>
-      <ng-container matColumnDef="place">
-        <th mat-header-cell *matHeaderCellDef>Place</th>
-        <td mat-cell *matCellDef="let s">
-          @if (s.relatedLocode ?? s.relatedChokepoint; as place) {
-            {{ place }}
-          } @else if (s.lat !== null && s.lon !== null) {
-            {{ s.lat | number: '1.1-1' }}, {{ s.lon | number: '1.1-1' }}
-          } @else {
-            –
-          }
-        </td>
-      </ng-container>
-      <ng-container matColumnDef="time">
-        <th mat-header-cell *matHeaderCellDef>Time</th>
-        <td mat-cell *matCellDef="let s">
-          @if (s.asOf) {
-            As of {{ s.asOf | date: 'mediumDate' }}
-          } @else {
-            {{ s.validFrom | relativeTime }}
-          }
-        </td>
-      </ng-container>
-      <ng-container matColumnDef="source">
-        <th mat-header-cell *matHeaderCellDef>Source</th>
-        <td mat-cell *matCellDef="let s">{{ s.source }}</td>
-      </ng-container>
-      <ng-container matColumnDef="origin">
-        <th mat-header-cell *matHeaderCellDef>Origin</th>
-        <td mat-cell *matCellDef="let s"><app-origin-badge [origin]="s.dataOrigin" /></td>
-      </ng-container>
-      <tr mat-header-row *matHeaderRowDef="columns"></tr>
-      <tr mat-row *matRowDef="let row; columns: columns"></tr>
+  @if (selected().length > 0) {
+    <button type="button" class="chip clear" (click)="selected.set([])">
+      <span class="pi pi-times" aria-hidden="true"></span>Clear
+    </button>
+  }
+</div>
+<div class="panel card table-scroll">
+  @if (filtered().length > 0) {
+    <table class="table" aria-label="Risk signals">
+      <thead>
+        <tr>
+          <th scope="col">Type</th>
+          <th scope="col">Origin</th>
+          <th scope="col">Signal</th>
+          <th scope="col" class="number">Severity</th>
+          <th scope="col">Place</th>
+          <th scope="col">Time</th>
+          <th scope="col">Source</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (signal of rows(); track signal.id) {
+          <tr>
+            <td class="type">
+              <span
+                [class]="kinds[signal.type].icon"
+                [style.color]="kinds[signal.type].color"
+                aria-hidden="true"
+              ></span>
+              {{ kinds[signal.type].label }}
+            </td>
+            <td><app-origin-badge [origin]="signal.dataOrigin" /></td>
+            <td class="name">
+              @if (signal.url) {
+                <a [href]="signal.url" target="_blank" rel="noopener noreferrer nofollow">{{
+                  signal.title
+                }}</a>
+              } @else {
+                {{ signal.title }}
+              }
+            </td>
+            <td class="number">{{ signal.severity | percent }}</td>
+            <td>
+              @if (signal.relatedLocode ?? signal.relatedChokepoint; as place) {
+                {{ place }}
+              } @else if (signal.lat !== null && signal.lon !== null) {
+                {{ signal.lat | number: '1.1-1' }}, {{ signal.lon | number: '1.1-1' }}
+              } @else {
+                –
+              }
+            </td>
+            <td>
+              @if (signal.asOf) {
+                As of {{ signal.asOf | date: 'mediumDate' }}
+              } @else {
+                {{ signal.validFrom | relativeTime }}
+              }
+            </td>
+            <td>{{ signal.source }}</td>
+          </tr>
+        }
+      </tbody>
     </table>
-  </div>
-  <mat-paginator
-    aria-label="Pages of signals"
-    [length]="filtered().length"
-    [pageIndex]="page()"
-    [pageSize]="pageSize"
-    [hidePageSize]="true"
-    (page)="page.set($event.pageIndex)"
-  />
-  @if (store.total() > store.signals().length) {
-    <p>
-      Only the {{ store.signals().length }} most severe of {{ store.total() }} signals are loaded.
-    </p>
-  }
-} @else if (store.loading()) {
-  <app-loading />
-} @else {
-  <app-empty-state title="No signals">
-    @if (store.failed()) {
-      They could not be loaded.
-    } @else {
+  } @else if (store.failed()) {
+    <app-error-state what="Signals" (retry)="store.retry()" />
+  } @else if (store.loading()) {
+    <app-loading />
+  } @else if (selected().length > 0 && store.signals().length > 0) {
+    <app-empty-state title="No signal of this type">
+      Nothing of this type is valid now. Clear the filter to see the others.
+    </app-empty-state>
+  } @else {
+    <app-empty-state title="No signals">
       Nothing is valid now. After a start, the first signals take about a minute.
-    }
-  </app-empty-state>
+      <a routerLink="/dashboard" fragment="sources">See the data sources</a>
+    </app-empty-state>
+  }
+</div>
+<app-pager label="Pages of signals" [total]="filtered().length" [size]="pageSize" [(page)]="page" />
+@if (store.total() > store.signals().length) {
+  <p class="credit">
+    Only the {{ store.signals().length }} most severe of {{ store.total() }} signals are loaded.
+  </p>
 }
 <app-signal-credits class="credit" [sources]="sources()" />

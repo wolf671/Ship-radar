@@ -6,7 +6,7 @@ export interface AppConfig {
 }
 
 const DEFAULTS: AppConfig = {
-  mapStyleUrl: 'https://tiles.openfreemap.org/styles/liberty',
+  mapStyleUrl: 'https://tiles.openfreemap.org/styles/dark',
   mapStyleTimeoutMs: 5000,
 };
 

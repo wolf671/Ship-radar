@@ -19,7 +19,7 @@ import { riskColor } from '../../shared/risk-colors';
         class="value"
         d="M10 60 A50 50 0 0 1 110 60"
         pathLength="100"
-        [attr.stroke]="color()"
+        [style.stroke]="color()"
         [attr.stroke-dasharray]="score() + ' 100'"
       />
       <text x="60" y="58" text-anchor="middle">{{ rounded() }}</text>
@@ -28,19 +28,19 @@ import { riskColor } from '../../shared/risk-colors';
   styles: `
     svg {
       display: block;
-      margin: 0 auto;
-      width: 160px;
+      width: 128px;
     }
     path {
       fill: none;
-      stroke-width: 12;
+      stroke-width: 9;
     }
     .track {
-      stroke: var(--mat-sys-surface-variant);
+      stroke: var(--border);
     }
     text {
-      fill: var(--mat-sys-on-surface);
-      font-size: 26px;
+      fill: var(--text);
+      font: 600 28px var(--font);
+      font-variant-numeric: tabular-nums;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

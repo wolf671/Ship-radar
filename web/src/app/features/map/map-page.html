@@ -1,35 +1,54 @@
+<h2 class="hidden">Live map</h2>
 <app-map-view
-  [vessels]="filtered()"
+  [vessels]="layers().includes('SHIPS') ? filtered() : []"
   [ports]="ports()"
   [chokepoints]="chokepoints()"
   [signals]="signals()"
   [track]="track()"
   [selected]="live()"
   [viewport]="viewport()"
+  [offset]="offset()"
   [allowOnline]="allowOnline()"
   (vesselClick)="select($event)"
   (onlineChange)="online.set($event)"
+  (viewChange)="store.show($event)"
 />
 <div class="top">
-  <app-filter-bar
-    [(filter)]="filter"
-    [origins]="origins()"
-    (regionSelect)="viewport.set({ bounds: $event.bounds })"
-  />
-  <app-layer-toggles [(shown)]="layers" [signals]="signals()" />
-  <p class="count" role="status">
+  <app-filter-bar [(filter)]="filter" [origins]="origins()" />
+  <p role="status">
     @if (store.failed()) {
-      Vessels could not be loaded
-    } @else if (store.loaded()) {
-      {{ filtered().length }} of {{ store.vessels().length }} vessels
+      <span class="pi pi-exclamation-triangle" aria-hidden="true"></span>
+      Ships could not be loaded
+    } @else if (!store.loaded()) {
+      <p-skeleton width="120px" height="16px" /><span class="hidden">Loading ships</span>
+    } @else if (store.inView().length === 0) {
+      No ships heard in this area.
+      <a routerLink="/coverage">See where ships are heard</a>
+    } @else {
+      <strong class="numbers">{{ shownCount() }} of {{ store.inView().length }} ships</strong>
+      in this area
+      @if (shownCount() === 0) {
+        <span>No ship matches. Clear the filters to see all</span>
+      }
+    }
+    @if (notLive().length) {
+      <span class="signals">
+        Signals
+        @for (origin of notLive(); track origin) {
+          <app-origin-badge [origin]="origin" />
+        }
+      </span>
     }
   </p>
-  @if (!store.loaded() && !store.failed()) {
-    <app-loading />
+  @if (store.failed()) {
+    <button type="button" class="button" (click)="store.retry()">Try again</button>
   }
 </div>
+<app-dock [items]="dock()" (picked)="pick($event)" />
 @if (mmsi()) {
-  <app-vessel-panel
+  <app-vessel-drawer
+    animate.enter="drawer-in"
+    animate.leave="drawer-out"
     [vessel]="vessel()"
     [live]="live()"
     [explanation]="explanation()"
@@ -40,6 +59,7 @@
 <app-map-credits
   [online]="online()"
   [ais]="showsDigitraffic()"
+  [openWaters]="showsOpenWaters()"
   [ports]="ports().length > 0"
   [signalSources]="signalSources()"
 />

@@ -1,65 +1,33 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { MatButton, MatIconButton } from '@angular/material/button';
-import { MatToolbar } from '@angular/material/toolbar';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { ServiceState, SystemStatusStore } from './core/api/system-status-store';
-import { VesselStore } from './core/api/vessel-store';
-import { SseService, StreamState } from './core/sse/sse-service';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { RouterLink, RouterOutlet } from '@angular/router';
+import { Toast } from '@openng/optimus-ui/toast';
+import { AlertStore } from './core/layout/alert-store';
+import { CommandPalette } from './core/layout/command-palette';
+import { TopBar } from './core/layout/top-bar';
 import { OriginBadge } from './shared/ui/origin-badge';
-import { StatusDot } from './shared/ui/status-dot';
-
-const STREAM_STATES: Record<StreamState, ServiceState> = {
-  connecting: 'checking',
-  open: 'up',
-  reconnecting: 'down',
-};
 
 @Component({
   selector: 'app-root',
-  imports: [
-    MatButton,
-    MatIconButton,
-    MatToolbar,
-    OriginBadge,
-    RouterLink,
-    RouterLinkActive,
-    RouterOutlet,
-    StatusDot,
-  ],
+  imports: [CommandPalette, OriginBadge, RouterLink, RouterOutlet, Toast, TopBar],
   templateUrl: './app.html',
   styleUrl: './app.scss',
+  host: {
+    '(document:keydown.control.k)': 'search($event)',
+    '(document:keydown.meta.k)': 'search($event)',
+  },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class App {
-  private readonly stream = inject(SseService);
-  protected readonly system = inject(SystemStatusStore);
-  protected readonly vessels = inject(VesselStore);
+  protected readonly palette = signal(false);
 
-  protected readonly streamState = computed(() => STREAM_STATES[this.stream.state()]);
-  protected readonly links = [
-    { path: '/', label: 'Map' },
-    { path: '/vessels', label: 'Vessels' },
-    { path: '/ports', label: 'Ports' },
-    { path: '/risk', label: 'Risk' },
-    { path: '/signals', label: 'Signals' },
-    { path: '/dashboard', label: 'Dashboard' },
-    { path: '/ask', label: 'Ask' },
-    { path: '/about', label: 'About' },
-  ];
+  constructor() {
+    // Shows the alerts of the stream, whatever the page
+    inject(AlertStore);
+  }
 
-  private readonly dismissed = signal<number | undefined>(undefined);
-  // ponytail: only the newest alert, until it is closed. The Risk page has the others
-  protected readonly alert = computed(() => {
-    const alert = this.stream.alert();
-    return alert && alert.id !== this.dismissed() ? alert : undefined;
-  });
-  protected readonly alertName = computed(
-    () =>
-      this.vessels.vessels().find((v) => v.mmsi === this.alert()?.mmsi)?.name ??
-      `Vessel ${this.alert()?.mmsi}`,
-  );
-
-  protected dismiss(id: number): void {
-    this.dismissed.set(id);
+  protected search(event: Event): void {
+    // The browser would open its own search
+    event.preventDefault();
+    this.palette.set(true);
   }
 }

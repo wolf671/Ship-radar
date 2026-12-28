@@ -1,0 +1,74 @@
+.field {
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  display: flex;
+  gap: 12px;
+  padding: 0 16px;
+}
+
+input {
+  background: none;
+  border: 0;
+  color: var(--text);
+  flex: 1;
+  font: 400 16px/56px var(--font);
+  min-width: 0;
+  outline: none;
+
+  &::placeholder {
+    color: var(--muted);
+  }
+}
+
+.field:focus-within {
+  border-bottom-color: var(--accent);
+}
+
+ul {
+  list-style: none;
+  margin: 0;
+  max-height: min(400px, 60dvh);
+  overflow: auto;
+  padding: 8px;
+}
+
+.group {
+  color: var(--muted);
+  font: var(--font-small);
+  padding: 8px 8px 4px;
+}
+
+.hit {
+  align-items: center;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  display: flex;
+  gap: 12px;
+  min-height: 40px;
+  padding: 0 12px;
+
+  &[aria-selected='true'] {
+    background: var(--raised);
+    box-shadow: inset 2px 0 var(--accent);
+  }
+}
+
+.label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+small,
+p {
+  color: var(--muted);
+  font: var(--font-small);
+}
+
+p {
+  margin: 0;
+  padding: 0 24px 24px;
+}

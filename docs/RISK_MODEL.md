@@ -1,7 +1,7 @@
 # Risk model
 
 How a vessel gets its risk score. Version of the rules: `rule-2`. With a predicted
-arrival the version also names the ETA model, for example `rule-2+20261225-1535-6db33e0`.
+arrival the version also names the ETA model, for example `rule-2+20261226-1049`.
 
 **The weights and thresholds below are design choices. They are not validated:** nobody has compared the scores with real
 delays or incidents. A score ranks vessels for attention. It is not a probability.
@@ -40,7 +40,12 @@ destination. It is 0 at anchor, moored, within 20 nm of the destination, and whe
 normal there.
 
 **Remaining route.** The nearest precomputed shipping lane to the destination (table `sea_route`), if one passes within 100 nm.
-Otherwise a straight line, which can cross land. What lies behind the vessel does not count.
+What lies behind the vessel does not count.
+
+**Remaining distance** (`remaining_nm`). Real nautical miles, also for simulated vessels: from the vessel to that lane, along the rest of
+it, and from its end to the port. It is unknown (null) when no lane passes within 100 nm, or when the result is below the straight line
+to the port, because then something is wrong. Without a distance there is no predicted arrival, and the panel says "Distance unknown". A vessel
+that waits off its port has a distance in the panel but no prediction, because its voyage has ended.
 
 **Disasters.** Forest fires and droughts are left out. They were 126 of the 188 valid events on 2026-12-25 and do not concern
 ships.
@@ -56,13 +61,27 @@ ships.
 | ETA model (LightGBM) | ml is up, the vessel is not moored, and its destination and remaining distance are known | The three inputs that moved the prediction most |
 | Remaining distance / mean speed of the last 6 hours, at least 1 knot | Otherwise, and always in backend's fallback | That it is only this estimate |
 
-- No delay is computed without a reported ETA, or when that ETA passed more than 24 hours ago: the crew most likely forgot to update it.
+- No delay is computed without a reported ETA. An outdated one counts as unknown, for the delay and for the ETA model: it passed more than
+  24 hours ago, or it is over 7 days later than the remaining distance takes at 8 knots. The crew most likely forgot to update it. Both
+  limits are our own choice. Backend applies them in `JdbcFeatureBuilder.currentEta`.
 - Moored vessels have no prediction.
 
 **The model in Git is trained on synthetic data.** `ml/training/make_synthetic.py` makes up 3,000 voyages on our shipping lanes and
 adds weather, queues, slow vessels and wrong ETAs. The noise is our own guess, and the model could learn exactly that guess. **Its errors
 are therefore not an accuracy for real ships, and nobody knows that accuracy.** The table with both baselines is in the `MODEL_CARD.md`
-of each model in `ml/models/eta_lgbm/`. The vessel panel says "Model trained on synthetic data". Not for navigation.
+of each model in `ml/models/eta_lgbm/`. The vessel panel says "Trained on synthetic voyages. Accuracy on real voyages has not
+been measured. Not for navigation."
+
+Version `20261226-1049` on 530 made-up test voyages. Mean absolute error / error that 90% stay below, in hours:
+
+| Test samples | n | Model | Distance / mean speed | Reported ETA |
+|---|---|---|---|---|
+| all | 4240 | 5.6 / 14.5 | 8.9 / 18.8 | 8.8 / 20.8 |
+| 0-50 nm | 872 | 2.8 / 7.2 | 4.4 / 10.2 | 6.2 / 14.3 |
+| 50-200 nm | 1011 | 1.8 / 4.5 | 4.1 / 9.5 | 5.6 / 10.6 |
+| 200-1000 nm | 951 | 2.6 / 6.5 | 5.0 / 9.6 | 5.6 / 10.8 |
+| over 1000 nm | 1406 | 12.2 / 26.3 | 17.8 / 31.1 | 14.9 / 31.6 |
+| with a reported ETA | 4037 | 5.5 / 14.4 | 9.0 / 18.7 | 8.8 / 20.8 |
 
 - **Why synthetic:** training needs at least 300 arrivals with an earlier position, and there are none yet. Backend now keeps the features
   of live vessels once an hour (`eta_sample`), with the port agent's ETA as it was at that moment. This needs `AIS_PROVIDER=digitraffic`.
@@ -87,7 +106,7 @@ Shown next to the score. It never changes the score.
 | Draught changed by 2 m or more within 24 hours | Draught changed |
 
 - The silence is only visible after the vessel reports again. A vessel that stays silent leaves the scoring after 10 minutes.
-- Simulated vessels cover `SIM_SPEEDUP` times the distance they report, so backend divides their distances by it.
+- For simulated vessels all these times are on their simulated clock. See "Simulator" in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 **Anomaly model.** ml adds "Unusual change of speed, course or position (statistical model)" when an IsolationForest finds the newest step of a vessel unusual. Inputs: change of
 speed, change of course, minutes between the reports, and distance beyond what the speed explains. Without a model file, or in

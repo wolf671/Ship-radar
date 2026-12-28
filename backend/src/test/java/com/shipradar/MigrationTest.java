@@ -33,10 +33,10 @@ class MigrationTest {
     void changelogIsAppliedAtStartup() {
         assertThat(jdbc.sql("SELECT author || ':' || id FROM databasechangelog").query(String.class).list())
                 .contains("shipradar:001-postgis", "shipradar:0001-1", "shipradar:0012-5", "shipradar:0013-1");
-        assertThat(count(jdbc, "port")).isEqualTo(12);
+        assertThat(count(jdbc, "port")).isEqualTo(13);
         assertThat(count(jdbc, "chokepoint")).isEqualTo(6);
-        assertThat(count(jdbc, "anchorage")).isEqualTo(12);
-        assertThat(count(jdbc, "sea_route")).isEqualTo(192);
+        assertThat(count(jdbc, "anchorage")).isEqualTo(13);
+        assertThat(count(jdbc, "sea_route")).isEqualTo(204);
         assertThat(jdbc.sql("SELECT count(*) FROM vessel WHERE data_origin = 'SIMULATED'").query(Integer.class).single())
                 .isEqualTo(12);
         assertThat(jdbc.sql("SELECT sum(w.value::numeric) = 1 FROM app_config, jsonb_each_text(value) w WHERE app_config.key = 'risk.weights'")
@@ -58,6 +58,16 @@ class MigrationTest {
             Contexts demo = new Contexts("default,demo");
             liquibase.update(demo, new LabelExpression());
             int applied = count(db, "databasechangelog");
+
+            db.sql("INSERT INTO vessel (mmsi, data_origin, position_source) VALUES (1, 'LIVE_OTHER', 'aishub')").update();
+            db.sql("INSERT INTO voyage (mmsi, status, data_origin) VALUES (1, 'UNDERWAY', 'LIVE_DIGITRAFFIC')").update();
+            liquibase.rollback(4, demo, new LabelExpression());
+            assertThat(count(db, "vessel")).as("LIVE_OTHER has no place in the old schema").isEqualTo(12);
+
+            liquibase.rollback(5, demo, new LabelExpression());
+            assertThat(count(db, "sea_route")).isEqualTo(192);
+            assertThat(db.sql("SELECT to_regprocedure('fn_vessel_time(text, timestamptz)') IS NULL").query(Boolean.class).single())
+                    .isTrue();
 
             liquibase.rollback(1, demo, new LabelExpression());
             liquibase.rollback(4, demo, new LabelExpression());

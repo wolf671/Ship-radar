@@ -1,7 +1,7 @@
 # Ship Risk Radar: project rules
 
 Live vessel risk scoring: ingest AIS and context signals, score each vessel, stream results to a map UI.
-Design: `docs/ARCHITECTURE.md`. Decisions: `docs/adr/`. Status: `docs/PROGRESS.md`. API truth: `contracts/`.
+Design: `docs/ARCHITECTURE.md`. Decisions: `docs/adr/`. Status: `docs/PROGRESS.md`. API truth: `contracts/`. UI: `docs/UI_GUIDE.md`.
 
 ## Stack (verified 2026-12-25; evidence and newer patches in docs/PROGRESS.md)
 | Part | Pin |
@@ -79,6 +79,10 @@ Do not add Kafka or TimescaleDB.
 - Typed models live in `core/api/models.ts` and match `contracts/backend-api.yaml`.
 - State lives in signals inside services.
 - TypeScript stays on 6.0.x: Angular 22 does not accept 7.x.
+- UI: Optimus UI (`@openng/optimus-ui`, MIT) and native HTML with our classes. Never add `primeng` or `@angular/material`. Keep `@angular/cdk`.
+- Colours, fonts and sizes come only from `src/styles/tokens.scss`. Risk colours are only for risk, always with the word or an icon.
+- Every page has loading, empty and error states, works with a keyboard and at 390 px. Nothing loads from the internet except map tiles.
+  See `docs/UI_GUIDE.md`.
 
 ## Contracts
 - `contracts/ml-api.yaml` (snake_case) and `contracts/backend-api.yaml` (camelCase) are the source of truth.
@@ -86,6 +90,7 @@ Do not add Kafka or TimescaleDB.
 - `ContractTest` compares the backend contract with the running API. Mark what is not built yet with `x-planned: true`.
 - Risk rules exist in ml (`rules.py`) and backend (`JavaRuleScorer`). Change both, `docs/RISK_MODEL.md` and
   `contracts/test-vectors/` together. Weights are design choices, not validated.
+- The reporting views never contain a position from Open Waters AIS (`LIVE_OTHER`): it may be shown, but not passed on.
 - List vessels through the view `v_vessel_latest`. Never read `vessel_position` without a time limit.
 
 ## Security
@@ -97,6 +102,8 @@ Do not add Kafka or TimescaleDB.
 - No scraping against site terms. Use official APIs and licensed feeds, and credit them.
 - Digitraffic: send the `Digitraffic-User` header (app name only, no personal data) and show in the UI
   "Source: Fintraffic / digitraffic.fi, license CC 4.0 BY" with a link to the licence.
+- Open Waters AIS: one token at most, no calls in offline mode or without `OPENWATERS_CONTACT`, all calls through `OpenWatersApi`. Show its credits
+  wherever its ships are shown (`open-waters-credit.ts`).
 
 ## Startup (keep working in every phase)
 - `start.bat`, `start.command` and `start.sh` must take a clean checkout to a healthy stack. `scripts/start.ps1` and

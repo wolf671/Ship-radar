@@ -19,6 +19,8 @@ export interface Position {
   sog: number | null;
   cog: number | null;
   navStatus: number | null;
+  /** Who heard the ship. Only for LIVE_OTHER. */
+  source: string | null;
   dataOrigin: DataOrigin;
 }
 
@@ -52,6 +54,32 @@ export interface VesselSummary {
   dataOrigin: DataOrigin;
 }
 
+/** Only what the map draws. */
+export interface MapVessel {
+  mmsi: number;
+  name: string | null;
+  lengthM: number | null;
+  lat: number;
+  lon: number;
+  sog: number | null;
+  cog: number | null;
+  riskLevel: RiskLevel | null;
+  riskScore: number | null;
+  dataOrigin: DataOrigin;
+}
+
+export interface CoverageArea {
+  id: string;
+  name: string;
+  /** west, south, east, north */
+  bbox: [number, number, number, number];
+  /** Live ships of the last 30 minutes. */
+  ships: number;
+  simulatedShips: number;
+  sources: { source: string; ships: number; dataOrigin: DataOrigin }[];
+  lastUpdate: string | null;
+}
+
 export interface VesselDetail extends VesselSummary {
   imo: number | null;
   callSign: string | null;
@@ -59,6 +87,10 @@ export interface VesselDetail extends VesselSummary {
   draughtM: number | null;
   destination: string | null;
   destLocode: string | null;
+  /** Along the sea route. Null when unknown. */
+  remainingNm: number | null;
+  /** The clock of the ETAs. Null for real vessels. */
+  simulatedClock: { time: string; speedup: number } | null;
   reportedEta: string | null;
   predictedEta: string | null;
 }

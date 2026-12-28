@@ -2,10 +2,13 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FakeEventSource, summary, update } from '../../testing/fakes';
+import { FakeEventSource, mapVessel, update } from '../../testing/fakes';
+import { Area } from './area';
 import { VesselStore } from './vessel-store';
 
-const URL = '/api/v1/vessels?limit=2000';
+// The view with half of its size on every side
+const VIEW: Area = [60, 0, 80, 20];
+const URL = '/api/v1/vessels/map?bbox=50,-10,90,30';
 
 describe('VesselStore', () => {
   let store: VesselStore;
@@ -16,8 +19,8 @@ describe('VesselStore', () => {
     await vi.advanceTimersByTimeAsync(0);
     TestBed.tick();
   };
-  const answer = async (...items: ReturnType<typeof summary>[]) => {
-    http.expectOne(URL).flush({ items, total: items.length, limit: 2000, offset: 0 });
+  const answer = async (...items: ReturnType<typeof mapVessel>[]) => {
+    http.expectOne(URL).flush(items);
     await settle();
   };
 
@@ -30,6 +33,7 @@ describe('VesselStore', () => {
     });
     store = TestBed.inject(VesselStore);
     http = TestBed.inject(HttpTestingController);
+    store.show(VIEW);
   });
 
   afterEach(() => {
@@ -44,7 +48,7 @@ describe('VesselStore', () => {
 
     FakeEventSource.latest.open();
     await settle();
-    await answer(summary(1));
+    await answer(mapVessel(1));
     expect(store.vessels()[0]).toMatchObject({ name: 'SHIP 1', lengthM: 200, lat: 5 });
 
     FakeEventSource.latest.send('positions', [update(1, { lat: 6, riskLevel: 'HIGH' })]);
@@ -55,20 +59,19 @@ describe('VesselStore', () => {
       lat: 6,
       riskLevel: 'HIGH',
     });
-    expect(store.hasSimulated()).toBe(true);
   });
 
   it('loads the vessels when the stream is not available', async () => {
     FakeEventSource.latest.fail();
     await settle();
-    await answer(summary(1));
+    await answer(mapVessel(1));
     expect(store.vessels()).toHaveLength(1);
   });
 
   it('reloads once for a new vessel, at most every 30 seconds', async () => {
     FakeEventSource.latest.open();
     await settle();
-    await answer(summary(1));
+    await answer(mapVessel(1));
 
     FakeEventSource.latest.send('positions', [update(2)]);
     await settle();
@@ -78,7 +81,7 @@ describe('VesselStore', () => {
     await vi.advanceTimersByTimeAsync(30_000);
     await settle();
     // Still not in the answer, which must not start a loop
-    await answer(summary(1));
+    await answer(mapVessel(1));
     await vi.advanceTimersByTimeAsync(30_000);
     await settle();
     http.expectNone(URL);
@@ -87,7 +90,7 @@ describe('VesselStore', () => {
   it('keeps the vessels when a reload fails, and ignores updates older than the snapshot', async () => {
     FakeEventSource.latest.open();
     await settle();
-    await answer(summary(1));
+    await answer(mapVessel(1));
     FakeEventSource.latest.send('positions', [update(1, { lat: 6 })]);
 
     await vi.advanceTimersByTimeAsync(30_000);
@@ -101,8 +104,54 @@ describe('VesselStore', () => {
     await vi.advanceTimersByTimeAsync(30_000);
     FakeEventSource.latest.open();
     await settle();
-    await answer(summary(1));
+    await answer(mapVessel(1));
     expect(store.vessels()[0].lat).toBe(5);
+  });
+
+  it('loads another area only when the view leaves the loaded one', async () => {
+    FakeEventSource.latest.open();
+    await settle();
+    await answer(mapVessel(1));
+
+    store.show([70, 10, 90, 30]);
+    await settle();
+    http.expectNone(() => true);
+
+    // At once, although the last request is less than 30 seconds old. The old ships stay until the answer.
+    store.show([100, 0, 120, 20]);
+    await settle();
+    expect(store.vessels()).toHaveLength(1);
+    http.expectOne('/api/v1/vessels/map?bbox=90,-10,130,30').flush([mapVessel(2, { lon: 110 })]);
+    await settle();
+    expect(store.vessels().map((v) => v.mmsi)).toEqual([2]);
+  });
+
+  it('counts only the ships in view, and loads a smaller area after zooming in', async () => {
+    FakeEventSource.latest.open();
+    await settle();
+    await answer(mapVessel(1, { lat: 10, lon: 70 }), mapVessel(2, { lat: 10, lon: 85 }));
+    expect(store.vessels()).toHaveLength(2);
+    expect(store.inView().map((v) => v.mmsi)).toEqual([1]);
+
+    store.show([69, 9, 71, 11]);
+    await settle();
+    http
+      .expectOne('/api/v1/vessels/map?bbox=68,8,72,12')
+      .flush([mapVessel(1, { lat: 10, lon: 70 })]);
+    await settle();
+    expect(store.vessels()).toHaveLength(1);
+  });
+
+  it('ignores ships of the stream that are far away', async () => {
+    FakeEventSource.latest.open();
+    await settle();
+    await answer(mapVessel(1));
+    FakeEventSource.latest.send('positions', [update(2, { lat: 60, lon: 25 })]);
+    await settle();
+    await vi.advanceTimersByTimeAsync(30_000);
+    await settle();
+    expect(store.vessels().map((v) => v.mmsi)).toEqual([1]);
+    http.expectNone(() => true);
   });
 
   it('says so when nothing could be loaded', async () => {

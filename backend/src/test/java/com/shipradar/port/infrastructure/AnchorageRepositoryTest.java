@@ -14,7 +14,7 @@ class AnchorageRepositoryTest {
 
     @Test
     void areasComeBackAsGeoJson() {
-        assertThat(repository.findAreas()).hasSize(12).first().satisfies(area -> {
+        assertThat(repository.findAreas()).hasSize(13).first().satisfies(area -> {
             assertThat(area.getPortLocode()).isEqualTo("AEJEA");
             assertThat(area.getGeoJson()).startsWith("{\"type\":\"Polygon\"");
             assertThat(area.getSource()).startsWith("Approximate");

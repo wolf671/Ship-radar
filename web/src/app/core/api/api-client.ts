@@ -5,14 +5,18 @@ import {
   AskAnswer,
   Chokepoint,
   CongestionDay,
+  CoverageArea,
   DelayGroup,
   EtaAccuracy,
   Explanation,
   LateShip,
+  MapVessel,
   Page,
   Port,
   PortRisk,
   ReportSummary,
+  RiskLevel,
+  RiskScore,
   Signal,
   TrackFeature,
   VesselDetail,
@@ -32,11 +36,26 @@ function silent(url: string, params: Record<string, string | number> = {}) {
  */
 @Injectable({ providedIn: 'root' })
 export class ApiClient {
-  /** @param version loads again whenever this returns a new object */
-  vessels(version: () => object | undefined) {
-    return httpResource<Page<VesselSummary>>(() =>
-      version() ? { url: `${BASE}/vessels`, params: { limit: 2000 } } : undefined,
-    );
+  /** All ships of an area: west, south, east, north. @param request a new object loads again */
+  mapVessels(request: () => { area: readonly number[] } | undefined) {
+    return httpResource<MapVessel[]>(() => {
+      const area = request()?.area;
+      return area ? silent(`${BASE}/vessels/map`, { bbox: area.join() }) : undefined;
+    });
+  }
+
+  /** The highest risk first. @param query a new object loads again */
+  vessels(
+    query: () => { q?: string; riskLevel?: RiskLevel; limit: number; offset?: number } | undefined,
+  ) {
+    return httpResource<Page<VesselSummary>>(() => {
+      const params = query();
+      return params ? silent(`${BASE}/vessels`, { ...params }) : undefined;
+    });
+  }
+
+  coverage() {
+    return httpResource<CoverageArea[]>(() => silent(`${BASE}/coverage`));
   }
 
   vessel(mmsi: () => number | undefined) {
@@ -74,6 +93,13 @@ export class ApiClient {
   track(mmsi: () => number | undefined, hours = 6) {
     return httpResource<TrackFeature>(() =>
       mmsi() ? { url: `${BASE}/vessels/${mmsi()}/track`, params: { hours } } : undefined,
+    );
+  }
+
+  /** Oldest first. The panel shows a failure itself. */
+  scores(mmsi: () => number | undefined, hours = 24) {
+    return httpResource<RiskScore[]>(() =>
+      mmsi() ? silent(`${BASE}/vessels/${mmsi()}/scores`, { hours }) : undefined,
     );
   }
 

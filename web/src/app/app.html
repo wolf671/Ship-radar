@@ -1,41 +1,21 @@
-<mat-toolbar>
-  <h1>Ship Risk Radar</h1>
-  <nav aria-label="Pages">
-    @for (link of links; track link.path) {
-      <a
-        matButton
-        [routerLink]="link.path"
-        routerLinkActive="active"
-        ariaCurrentWhenActive="page"
-        [routerLinkActiveOptions]="{
-          paths: 'exact',
-          queryParams: 'ignored',
-          matrixParams: 'ignored',
-          fragment: 'ignored',
-        }"
-        >{{ link.label }}</a
-      >
-    }
-  </nav>
-  <div class="status">
-    <app-status-dot name="Backend" [state]="system.backend()" />
-    <app-status-dot name="ML" [state]="system.ml()" />
-    <app-status-dot name="Stream" [state]="streamState()" />
-  </div>
-</mat-toolbar>
-@if (vessels.hasSimulated()) {
-  <p class="demo" role="status"><strong>DEMO MODE</strong> Some vessels are simulated, not real.</p>
-}
-<div role="status">
-  @if (alert(); as a) {
-    <p class="alert">
-      <strong>High risk:</strong>&ngsp;
-      <a routerLink="/" [queryParams]="{ mmsi: a.mmsi }">{{ alertName() }}</a>&ngsp;
-      {{ a.message }}&ngsp;<app-origin-badge [origin]="a.dataOrigin" />
-      <button matIconButton aria-label="Close message" (click)="dismiss(a.id)">
-        <span aria-hidden="true">✕</span>
-      </button>
-    </p>
-  }
-</div>
+<app-top-bar (searched)="palette.set(true)" />
 <main><router-outlet /></main>
+@defer (when palette()) {
+  <app-command-palette [(open)]="palette" />
+}
+<p-toast styleClass="messages" position="top-center">
+  <ng-template #message let-message>
+    <div class="message">
+      <strong>{{ message.summary }}</strong>
+      @if (message.detail) {
+        <p>{{ message.detail }}</p>
+      }
+      @if (message.data; as alert) {
+        <p>
+          <a routerLink="/" [queryParams]="{ mmsi: alert.mmsi }">Show on the map</a>
+          <app-origin-badge [origin]="alert.dataOrigin" />
+        </p>
+      }
+    </div>
+  </ng-template>
+</p-toast>

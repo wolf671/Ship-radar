@@ -7,16 +7,17 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
-import { MatChipsModule } from '@angular/material/chips';
-import { MatPaginatorModule } from '@angular/material/paginator';
-import { MatTableModule } from '@angular/material/table';
+import { RouterLink } from '@angular/router';
 import { SignalType } from '../../core/api/models';
 import { SignalStore } from '../../core/api/signal-store';
 import { RelativeTimePipe } from '../../shared/pipes/relative-time-pipe';
-import { creditedSources, SIGNAL_TYPES } from '../../shared/signals';
+import { creditedSources, SIGNAL_TYPES, SignalKind } from '../../shared/signals';
+import { toggle } from '../../shared/toggle';
 import { EmptyState } from '../../shared/ui/empty-state';
+import { ErrorState } from '../../shared/ui/error-state';
 import { Loading } from '../../shared/ui/loading';
 import { OriginBadge } from '../../shared/ui/origin-badge';
+import { Pager } from '../../shared/ui/pager';
 import { SignalCredits } from '../../shared/ui/signal-credits';
 
 const PAGE_SIZE = 50;
@@ -27,23 +28,37 @@ const PAGE_SIZE = 50;
     DatePipe,
     DecimalPipe,
     EmptyState,
+    ErrorState,
     Loading,
-    MatChipsModule,
-    MatPaginatorModule,
-    MatTableModule,
     OriginBadge,
+    Pager,
     PercentPipe,
     RelativeTimePipe,
+    RouterLink,
     SignalCredits,
   ],
   templateUrl: './signals-page.html',
+  styles: `
+    .card {
+      margin-top: 16px;
+    }
+    .type {
+      white-space: nowrap;
+    }
+    .type span {
+      margin-right: 4px;
+      vertical-align: -2px;
+    }
+    .name {
+      min-width: 240px;
+    }
+  `,
   host: { class: 'page' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SignalsPage {
   protected readonly store = inject(SignalStore);
   protected readonly types = SIGNAL_TYPES;
-  protected readonly columns = ['type', 'severity', 'title', 'place', 'time', 'source', 'origin'];
   protected readonly pageSize = PAGE_SIZE;
 
   /** An empty list means all. */
@@ -58,6 +73,11 @@ export class SignalsPage {
     this.filtered().slice(this.page() * PAGE_SIZE, (this.page() + 1) * PAGE_SIZE),
   );
   protected readonly sources = computed(() => creditedSources(this.store.signals()));
-  protected readonly labels = Object.fromEntries(SIGNAL_TYPES.map((t) => [t.type, t.label]));
-  protected readonly byId = (_: number, row: { id: number }) => row.id;
+  protected readonly kinds = Object.fromEntries(
+    SIGNAL_TYPES.map((kind) => [kind.type, kind]),
+  ) as Record<SignalType, SignalKind>;
+
+  protected toggle(type: SignalType): void {
+    this.selected.update((types) => toggle(types, type));
+  }
 }

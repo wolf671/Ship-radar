@@ -7,6 +7,15 @@ import org.junit.jupiter.api.Test;
 
 class AisEtaTest {
 
+    @Test
+    void readsTextFromOpenWaters() {
+        assertThat(AisEta.parse("12-24 18:30", NOW)).isEqualTo("2026-12-24T18:30:00Z");
+        assertThat(AisEta.parse("01-02", NOW)).isEqualTo("2027-01-02T00:00:00Z");
+        for (String text : new String[] {null, "", "02-30 10:00", "00-00 24:60", "tomorrow"}) {
+            assertThat(AisEta.parse(text, NOW)).as(text).isNull();
+        }
+    }
+
     private static final Instant NOW = Instant.parse("2026-12-25T10:00:00Z");
 
     @Test
@@ -28,6 +37,13 @@ class AisEtaTest {
     }
 
     @Test
+    void anEtaFurtherAheadThanAnyVoyageIsOfLastYear() {
+        assertThat(AisEta.parse("06-22 03:00", NOW)).isEqualTo("2026-06-22T03:00:00Z");
+        assertThat(AisEta.parse("02-23", NOW)).as("just under 60 days").isEqualTo("2027-02-23T00:00:00Z");
+        assertThat(AisEta.parse("02-24", NOW)).isEqualTo("2026-02-24T00:00:00Z");
+    }
+
+    @Test
     void anyMissingPartMeansNotAvailable() {
         assertThat(AisEta.decode(eta(0, 6, 3, 0), NOW)).isNull();
         assertThat(AisEta.decode(eta(11, 0, 3, 0), NOW)).isNull();
@@ -40,7 +56,7 @@ class AisEtaTest {
     void impossibleDatesAreNotAvailable() {
         assertThat(AisEta.decode(eta(2, 30, 3, 0), NOW)).isNull();
         assertThat(AisEta.decode(eta(15, 6, 3, 0), NOW)).isNull();
-        assertThat(AisEta.decode(eta(2, 29, 3, 0), Instant.parse("2027-12-01T00:00:00Z")))
+        assertThat(AisEta.decode(eta(2, 29, 3, 0), Instant.parse("2028-02-01T00:00:00Z")))
                 .isEqualTo("2028-02-29T03:00:00Z");
     }
 

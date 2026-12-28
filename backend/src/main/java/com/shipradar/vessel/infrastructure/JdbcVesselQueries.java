@@ -1,17 +1,22 @@
 package com.shipradar.vessel.infrastructure;
 
 import com.shipradar.common.api.PageResponse;
+import com.shipradar.common.domain.DataOrigin;
 import com.shipradar.common.infrastructure.Rows;
+import com.shipradar.ingest.domain.SimClock;
 import com.shipradar.risk.api.RiskScore;
 import com.shipradar.risk.domain.RiskLevel;
 import com.shipradar.risk.domain.Scorer;
+import com.shipradar.vessel.api.MapVessel;
 import com.shipradar.vessel.api.Position;
+import com.shipradar.vessel.api.SimulatedClock;
 import com.shipradar.vessel.api.VesselDetail;
 import com.shipradar.vessel.api.VesselSummary;
 import com.shipradar.vessel.application.VesselFilter;
 import com.shipradar.vessel.application.VesselQueries;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,28 +31,32 @@ class JdbcVesselQueries implements VesselQueries {
 
     private static final TypeReference<Map<String, Double>> COMPONENTS = new TypeReference<>() {
     };
+    /** The view cannot get the column itself: others depend on it, so the migration could not be rolled back. */
+    private static final String LATEST = "SELECT l.*, (SELECT position_source FROM vessel WHERE mmsi = l.mmsi) AS position_source"
+            + " FROM v_vessel_latest l";
+    /** Protects the browser. The free sources have a few thousand ships. */
+    private static final int MAP_LIMIT = 20_000;
     private static final TypeReference<List<String>> REASONS = new TypeReference<>() {
     };
 
     private final JdbcClient jdbc;
     private final JsonMapper json;
+    private final SimClock clock;
 
-    JdbcVesselQueries(JdbcClient jdbc, JsonMapper json) {
+    JdbcVesselQueries(JdbcClient jdbc, JsonMapper json, SimClock clock) {
         this.jdbc = jdbc;
         this.json = json;
+        this.clock = clock;
     }
 
     @Override
     public PageResponse<VesselSummary> list(VesselFilter filter, int limit, int offset) {
-        StringBuilder where = new StringBuilder(" WHERE ts IS NOT NULL");
         Map<String, Object> params = new HashMap<>();
-        if (filter.bbox() != null) {
-            double minLon = filter.bbox().get(0);
-            double maxLon = filter.bbox().get(2);
-            where.append(" AND lat BETWEEN :minLat AND :maxLat AND (lon >= :minLon ")
-                    .append(minLon <= maxLon ? "AND" : "OR").append(" lon <= :maxLon)");
-            params.putAll(Map.of("minLon", minLon, "minLat", filter.bbox().get(1), "maxLon", maxLon,
-                    "maxLat", filter.bbox().get(3)));
+        StringBuilder where = new StringBuilder(" WHERE ts IS NOT NULL").append(inside(filter.bbox(), params));
+        if (filter.text() != null) {
+            // Not LIKE, where % and _ mean something else
+            where.append(" AND (strpos(lower(name), lower(:text)) > 0 OR starts_with(mmsi::text, :text))");
+            params.put("text", filter.text().strip());
         }
         if (filter.origin() != null) {
             where.append(" AND data_origin = :origin");
@@ -58,10 +67,35 @@ class JdbcVesselQueries implements VesselQueries {
             params.put("riskLevel", filter.riskLevel().name());
         }
         long total = jdbc.sql("SELECT count(*) FROM v_vessel_latest" + where).params(params).query(Long.class).single();
-        List<VesselSummary> items = jdbc.sql("SELECT * FROM v_vessel_latest" + where
+        List<VesselSummary> items = jdbc.sql(LATEST + where
                         + " ORDER BY risk_score DESC NULLS LAST, mmsi LIMIT :limit OFFSET :offset")
                 .params(params).param("limit", limit).param("offset", offset).query(this::summary).list();
         return new PageResponse<>(items, total, limit, offset);
+    }
+
+    private static String inside(List<Double> bbox, Map<String, Object> params) {
+        if (bbox == null) {
+            return "";
+        }
+        params.putAll(Map.of("minLon", bbox.get(0), "minLat", bbox.get(1), "maxLon", bbox.get(2), "maxLat", bbox.get(3)));
+        return " AND lat BETWEEN :minLat AND :maxLat AND (lon >= :minLon " + (bbox.get(0) <= bbox.get(2) ? "AND" : "OR")
+                + " lon <= :maxLon)";
+    }
+
+    @Override
+    public List<MapVessel> map(List<Double> bbox) {
+        Map<String, Object> params = new HashMap<>();
+        return jdbc.sql("""
+                SELECT mmsi, name, length_m, lat, lon, sog, cog, risk_level, risk_score, data_origin
+                FROM v_vessel_latest WHERE ts IS NOT NULL""" + inside(bbox, params)
+                        + " ORDER BY risk_score DESC NULLS LAST, mmsi LIMIT " + MAP_LIMIT)
+                .params(params)
+                .query((rs, row) -> new MapVessel(rs.getInt("mmsi"), rs.getString("name"),
+                        rs.getObject("length_m", Double.class), rs.getDouble("lat"), rs.getDouble("lon"),
+                        rs.getObject("sog", Double.class), rs.getObject("cog", Double.class),
+                        Rows.enumValue(rs, "risk_level", RiskLevel.class), rs.getObject("risk_score", Double.class),
+                        Rows.origin(rs, "data_origin")))
+                .list();
     }
 
     @Override
@@ -70,7 +104,7 @@ class JdbcVesselQueries implements VesselQueries {
                  AND EXISTS (SELECT FROM voyage y
                              WHERE y.mmsi = l.mmsi AND y.status = 'UNDERWAY' AND y.dest_locode = :locode)
                 """;
-        JdbcClient.StatementSpec query = jdbc.sql("SELECT * FROM v_vessel_latest l"
+        JdbcClient.StatementSpec query = jdbc.sql(LATEST
                 + " WHERE ts IS NOT NULL AND risk_score IS NOT NULL" + voyage
                 + " ORDER BY risk_score DESC, mmsi LIMIT :limit").param("limit", limit);
         return (locode == null ? query : query.param("locode", locode)).query(this::summary).list();
@@ -79,8 +113,10 @@ class JdbcVesselQueries implements VesselQueries {
     @Override
     public Optional<VesselDetail> detail(int mmsi) {
         return jdbc.sql("""
-                SELECT l.*, y.dest_locode,
-                       CASE WHEN y.dest_locode IS NOT NULL THEN l.scored_at + l.eta_hours * interval '1 hour' END AS predicted_eta
+                SELECT l.*, y.dest_locode, (SELECT position_source FROM vessel WHERE mmsi = l.mmsi) AS position_source,
+                       CASE WHEN y.dest_locode IS NOT NULL THEN fn_vessel_time(l.data_origin, l.scored_at)
+                           + l.eta_hours * interval '1 hour' END AS predicted_eta,
+                       (SELECT remaining_nm FROM risk_score WHERE mmsi = l.mmsi AND scored_at = l.scored_at LIMIT 1) AS remaining_nm
                 FROM v_vessel_latest l LEFT JOIN LATERAL (
                     SELECT dest_locode FROM voyage
                     WHERE mmsi = l.mmsi AND status = 'UNDERWAY' ORDER BY started_at DESC NULLS LAST LIMIT 1) y ON true
@@ -90,6 +126,9 @@ class JdbcVesselQueries implements VesselQueries {
                         rs.getString("call_sign"), rs.getObject("width_m", Double.class),
                         rs.getObject("draught_m", Double.class),
                         rs.getString("destination_raw"), rs.getString("dest_locode"),
+                        rs.getObject("remaining_nm", Double.class),
+                        Rows.origin(rs, "data_origin") == DataOrigin.SIMULATED
+                                ? new SimulatedClock(clock.at(Instant.now()), clock.speedup()) : null,
                         Rows.instant(rs, "reported_eta"), Rows.instant(rs, "predicted_eta")))
                 .optional();
     }
@@ -129,7 +168,8 @@ class JdbcVesselQueries implements VesselQueries {
     private static Position position(ResultSet rs) throws SQLException {
         return new Position(Rows.instant(rs, "ts"), rs.getDouble("lat"), rs.getDouble("lon"),
                 rs.getObject("sog", Double.class), rs.getObject("cog", Double.class),
-                rs.getObject("nav_status", Integer.class), Rows.origin(rs, "position_origin"));
+                rs.getObject("nav_status", Integer.class), rs.getString("position_source"),
+                Rows.origin(rs, "position_origin"));
     }
 
     private RiskScore risk(ResultSet rs) throws SQLException {

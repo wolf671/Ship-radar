@@ -4,12 +4,12 @@ export const routes: Routes = [
   {
     path: '',
     pathMatch: 'full',
-    title: 'Map | Ship Risk Radar',
+    title: 'Live map | Ship Risk Radar',
     loadComponent: () => import('./features/map/map-page').then((m) => m.MapPage),
   },
   {
     path: 'vessels',
-    title: 'Vessels | Ship Risk Radar',
+    title: 'Fleet | Ship Risk Radar',
     loadComponent: () => import('./features/vessels/vessels-page').then((m) => m.VesselsPage),
   },
   {
@@ -29,8 +29,13 @@ export const routes: Routes = [
   },
   {
     path: 'dashboard',
-    title: 'Dashboard | Ship Risk Radar',
+    title: 'Insights | Ship Risk Radar',
     loadComponent: () => import('./features/dashboard/dashboard-page').then((m) => m.DashboardPage),
+  },
+  {
+    path: 'coverage',
+    title: 'Coverage | Ship Risk Radar',
+    loadComponent: () => import('./features/coverage/coverage-page').then((m) => m.CoveragePage),
   },
   {
     path: 'ask',

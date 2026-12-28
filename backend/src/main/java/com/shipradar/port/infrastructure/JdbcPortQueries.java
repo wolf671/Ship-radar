@@ -53,7 +53,7 @@ class JdbcPortQueries implements PortQueries {
     @Override
     public List<WaitingVessel> waitingVessels(String locode) {
         return jdbc.sql("""
-                SELECT * FROM v_vessel_latest l
+                SELECT l.*, (SELECT position_source FROM vessel WHERE mmsi = l.mmsi) AS position_source FROM v_vessel_latest l
                 WHERE sog < 0.5 AND EXISTS (SELECT FROM anchorage a
                                             WHERE a.port_locode = :locode AND ST_Covers(a.geom, l.geom))
                 ORDER BY name, mmsi
@@ -62,7 +62,8 @@ class JdbcPortQueries implements PortQueries {
                         rs.getObject("ship_type", Integer.class),
                         new Position(Rows.instant(rs, "ts"), rs.getDouble("lat"), rs.getDouble("lon"),
                                 rs.getDouble("sog"), rs.getObject("cog", Double.class),
-                                rs.getObject("nav_status", Integer.class), Rows.origin(rs, "position_origin")),
+                                rs.getObject("nav_status", Integer.class), rs.getString("position_source"),
+                                Rows.origin(rs, "position_origin")),
                         Rows.enumValue(rs, "risk_level", RiskLevel.class), Rows.origin(rs, "data_origin")))
                 .list();
     }

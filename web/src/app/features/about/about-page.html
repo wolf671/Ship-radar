@@ -1,18 +1,18 @@
 <h2>About</h2>
-<p>
+<p class="lead">
   Ship Risk Radar shows ships on a map and gives each one a risk score from 0 to 100, with the
   reasons. It is a demo project. <strong>Not for navigation</strong> or any other decision about
   safety.
 </p>
 
-<h2>Where a record comes from</h2>
-<p>
+<h3>Where a record comes from</h3>
+<p class="lead">
   Every record says where it comes from. A result made from several records carries the least real
   of their origins: one simulated input makes a score simulated. Lists show the badge of every
   record. Elsewhere only data that is not live has one.
 </p>
-<div class="table-scroll">
-  <table class="plain">
+<div class="panel card table-scroll">
+  <table class="table">
     <thead>
       <tr>
         <th scope="col">Badge</th>
@@ -34,16 +34,20 @@
   </table>
 </div>
 
-<h2>What is not real</h2>
-<ul>
+<h3>What is not real</h3>
+<ul class="panel card">
   <li>
     Ships with a name that starts with SIM, their voyages and their delays. So are the storms,
     cyclones, closures and news that start with “[Simulated]”. They change the score of simulated
     ships only.
   </li>
   <li>
-    The arrival model was trained on synthetic voyages. Nobody knows how accurate it is for real
-    ones.
+    The arrival model was trained on synthetic voyages. Its accuracy on real voyages has not been
+    measured.
+  </li>
+  <li>
+    The date of the simulated ships. Their clock runs faster than the real one, and their arrival
+    times are on that clock.
   </li>
   <li>
     The weights of the risk score are our own choice. They were not checked against accidents.
@@ -54,9 +58,9 @@
   </li>
 </ul>
 
-<h2>Sources and licences</h2>
-<div class="table-scroll">
-  <table class="plain">
+<h3>Sources and licences</h3>
+<div class="panel card table-scroll">
+  <table class="table">
     <thead>
       <tr>
         <th scope="col">Data</th>
@@ -66,12 +70,20 @@
     </thead>
     <tbody>
       <tr>
-        <td>Ship positions and port calls</td>
+        <td>Ship positions and port calls around Finland</td>
         <td>
           Source: <a href="https://www.digitraffic.fi/en/">Fintraffic / digitraffic.fi</a>, license
           CC 4.0 BY
         </td>
         <td><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></td>
+      </tr>
+      <tr>
+        <td>Ship positions near India and the main chokepoints</td>
+        <td><app-open-waters-credit /></td>
+        <td>
+          <a href="https://openwaters.io/ais/faq/license/">Terms of Open Waters AIS</a>: free for
+          non-commercial use, with this credit
+        </td>
       </tr>
       <tr>
         <td>Waves and wind</td>
@@ -102,8 +114,11 @@
       <tr>
         <td>Online map</td>
         <td>
-          <a href="https://openfreemap.org">© OpenFreeMap</a>
-          <a href="https://www.openmaptiles.org/">© OpenMapTiles</a> Data from
+          <a href="https://openfreemap.org">© OpenFreeMap</a>&ngsp;<a
+            href="https://www.openmaptiles.org/"
+            >© OpenMapTiles</a
+          >
+          Data from
           <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>
         </td>
         <td>ODbL for the data of OpenStreetMap</td>

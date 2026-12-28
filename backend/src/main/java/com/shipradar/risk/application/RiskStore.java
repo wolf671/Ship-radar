@@ -9,7 +9,7 @@ import java.util.List;
 
 public interface RiskStore {
 
-    record OriginatedScore(Score score, DataOrigin origin) {
+    record OriginatedScore(Score score, DataOrigin origin, Double remainingNm) {
     }
 
     /** From app_config. The defaults when they are missing or invalid. */

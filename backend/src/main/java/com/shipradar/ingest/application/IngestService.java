@@ -81,6 +81,14 @@ public class IngestService {
         }
     }
 
+    /** For a user who waits for it. Everything else goes through the queue. */
+    public void saveNow(VesselStatic vessel) {
+        AisNormalizer.vessel(vessel).ifPresent(v -> Actor.runAs(ACTOR, () -> transaction.executeWithoutResult(status -> {
+            store.saveVessels(List.of(v));
+            voyages.update(Set.of(v.mmsi()));
+        })));
+    }
+
     @Scheduled(fixedDelay = 2, timeUnit = TimeUnit.SECONDS)
     void flush() {
         long lost = dropped.getAndSet(0);

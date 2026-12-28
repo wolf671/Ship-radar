@@ -12,7 +12,6 @@ the last arrivals before the test set.
 import argparse
 import json
 import os
-import subprocess
 import sys
 import urllib.error
 import urllib.request
@@ -208,19 +207,6 @@ def verdict(metrics: Metrics) -> str:
     return "By mean error the model beats every baseline in every group of the test samples."
 
 
-def git(*arguments: str) -> str:
-    try:
-        return subprocess.run(  # noqa: S603
-            ["git", *arguments],  # noqa: S607
-            cwd=Path(__file__).parent,
-            capture_output=True,
-            text=True,
-            check=True,
-        ).stdout.strip()
-    except (OSError, subprocess.CalledProcessError):
-        return ""
-
-
 def train(samples: list[Sample], output: Path) -> dict:
     known = {s.features.dest_locode for s in samples}
     destinations = sorted(known)
@@ -232,8 +218,7 @@ def train(samples: list[Sample], output: Path) -> dict:
     metrics = evaluate(test, predicted.tolist(), frequent(samples))
 
     now = datetime.now(UTC)
-    commit = git("rev-parse", "--short", "HEAD") or "nogit"
-    version = f"{now:%Y%m%d-%H%M}-{commit}"
+    version = f"{now:%Y%m%d-%H%M}"
     arrivals = [s.arrived_at.date().isoformat() for s in rest]
     metadata = {
         "version": version,
@@ -249,7 +234,6 @@ def train(samples: list[Sample], output: Path) -> dict:
         "n_test_voyages": len({s.voyage for s in test}),
         "destinations": destinations,
         "params": PARAMS | {"num_leaves": leaves, "trees": booster.best_iteration},
-        "uncommitted_changes": bool(git("status", "--porcelain", "--", "..")) or commit == "nogit",
     }
     directory = output / version
     directory.mkdir(parents=True)
@@ -304,6 +288,7 @@ Origin: `{m["data_origin"]}`
 
 - MAE is the mean absolute error, P90 the error that 90% of the samples stay below.
 - `distance_speed`: remaining distance / mean speed of the last 6 hours, at least 1 knot.
+  The distance is always real nautical miles along the sea route, for simulated ships too.
 - `reported_eta`: what the crew entered in AIS. Only for samples that have one.
 
 ## Limits
@@ -318,7 +303,6 @@ Origin: `{m["data_origin"]}`
 - LightGBM {m["lightgbm_version"]}, objective {params["objective"]}, {params["num_leaves"]} leaves,
   {params["trees"]} trees, seed {params["seed"]}
 - Trained at {m["trained_at"]}
-- Uncommitted changes in `ml/` during training: {"yes" if m["uncommitted_changes"] else "no"}
 """
 
 

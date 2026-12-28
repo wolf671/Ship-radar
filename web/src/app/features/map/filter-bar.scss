@@ -1,33 +1,6 @@
-:host {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-}
-
+:host,
 [role='group'] {
   display: flex;
-  gap: 8px;
-}
-
-.dot {
-  background: #757575;
-  border: 1px solid #fff;
-  border-radius: 50%;
-  display: inline-block;
-  height: 10px;
-  margin-right: 6px;
-  width: 10px;
-
-  &.low {
-    background: #2e7d32;
-  }
-
-  &.medium {
-    background: #f9a825;
-  }
-
-  &.high {
-    background: #c62828;
-  }
+  flex-wrap: wrap;
+  gap: 6px;
 }

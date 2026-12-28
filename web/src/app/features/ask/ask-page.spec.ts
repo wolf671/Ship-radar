@@ -1,6 +1,7 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MessageService } from '@openng/optimus-ui/api';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { AskAnswer } from '../../core/api/models';
 import { errorInterceptor } from '../../core/interceptors/error-interceptor';
@@ -45,6 +46,7 @@ describe('AskPage', () => {
       providers: [
         provideHttpClient(withInterceptors([errorInterceptor])),
         provideHttpClientTesting(),
+        MessageService,
       ],
     });
     fixture = TestBed.createComponent(AskPage);
@@ -60,7 +62,7 @@ describe('AskPage', () => {
   });
 
   it('asks a suggestion with one click', () => {
-    element().querySelector<HTMLElement>('mat-chip-option button')!.click();
+    element().querySelector<HTMLElement>('.chip')!.click();
     fixture.detectChanges();
     expect(request().request.body).toEqual({ question: SUGGESTIONS[0] });
     expect(element().querySelector('input')!.value).toBe(SUGGESTIONS[0]);

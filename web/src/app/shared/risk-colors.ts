@@ -1,13 +1,26 @@
 import { RiskLevel } from '../core/api/models';
 
+/** Tokens of src/styles/tokens.scss. The map has its own copy, see ThemeService. */
 export const RISK_COLORS: Record<RiskLevel, string> = {
-  LOW: '#2e7d32',
-  MEDIUM: '#f9a825',
-  HIGH: '#c62828',
+  LOW: 'var(--risk-low)',
+  MEDIUM: 'var(--risk-medium)',
+  HIGH: 'var(--risk-high)',
 };
 
-export const UNKNOWN_COLOR = '#757575';
-
 export function riskColor(level: RiskLevel | null | undefined): string {
-  return level ? RISK_COLORS[level] : UNKNOWN_COLOR;
+  return level ? RISK_COLORS[level] : 'var(--risk-unknown)';
+}
+
+/** Beside the colour, for those who cannot see it. */
+export function riskIcon(level: RiskLevel | null | undefined): string {
+  switch (level) {
+    case 'HIGH':
+      return 'pi pi-exclamation-triangle';
+    case 'MEDIUM':
+      return 'pi pi-exclamation-circle';
+    case 'LOW':
+      return 'pi pi-check';
+    default:
+      return 'pi pi-question';
+  }
 }

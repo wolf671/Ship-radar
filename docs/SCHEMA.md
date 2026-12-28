@@ -284,7 +284,7 @@ How far predictions of the arrival model were off, 3, 6, 12 and 24 hours before 
 | `vessel_name` | text | yes |  |  |
 | `port_locode` | text | yes |  |  |
 | `port_name` | text | yes |  |  |
-| `arrived_at` | timestamp with time zone | yes |  | From the port for live ships. Otherwise when the ship reached the port or its anchorage |
+| `arrived_at` | timestamp with time zone | yes |  | From the port for live ships. Otherwise when the ship reached the port or its anchorage. For simulated ships all times and hours here are on the simulated clock |
 | `hours_before` | integer | yes |  |  |
 | `predicted_at` | timestamp with time zone | yes |  |  |
 | `predicted_arrival` | timestamp with time zone | yes |  |  |
@@ -324,13 +324,13 @@ One row per ship with its latest risk score, from 0 to 100. The points of each f
 | `mmsi` | integer | yes |  |  |
 | `vessel_name` | text | yes |  |  |
 | `ship_type` | integer | yes |  |  |
-| `lat` | double precision | yes |  |  |
+| `lat` | double precision | yes |  | Null for ships from Open Waters AIS, whose positions may not be passed on |
 | `lon` | double precision | yes |  |  |
 | `ts` | timestamp with time zone | yes |  | Time of the latest position |
 | `dest_locode` | text | yes |  | Null when the destination is not a known port |
 | `dest_name` | text | yes |  |  |
-| `reported_eta` | timestamp with time zone | yes |  |  |
-| `predicted_eta` | timestamp with time zone | yes |  |  |
+| `reported_eta` | timestamp with time zone | yes |  | For simulated ships on the simulated clock, which runs ahead of the real time |
+| `predicted_eta` | timestamp with time zone | yes |  | For simulated ships on the simulated clock, which runs ahead of the real time |
 | `delay_hours` | numeric | yes |  | Predicted arrival minus reported arrival. Negative means early |
 | `risk_score` | numeric | yes |  |  |
 | `risk_level` | text | yes |  | LOW, MEDIUM (from 40) or HIGH (from 70) |
@@ -374,7 +374,7 @@ Ships seen in the last 24 hours with their latest position. Risk is null before 
 | `length_m` | double precision | yes |  |  |
 | `reported_destination` | text | yes |  |  |
 | `reported_eta` | timestamp with time zone | yes |  |  |
-| `lat` | double precision | yes |  |  |
+| `lat` | double precision | yes |  | Null for ships from Open Waters AIS, whose positions may not be passed on |
 | `lon` | double precision | yes |  |  |
 | `speed_knots` | double precision | yes |  |  |
 | `course_degrees` | double precision | yes |  |  |
@@ -424,13 +424,17 @@ Score history: insert only, the newest row per vessel is the current score.
 | `data_origin` | text | no |  |  |
 | `eta_reasons` | jsonb | no | `'[]'::jsonb` | Sentences from the SHAP values. Empty unless scorer is ML |
 | `eta_model_origin` | text | yes |  | Origin of the training data of the ETA model. Null unless scorer is ML |
+| `remaining_nm` | double precision | yes |  | Nautical miles left to the destination along the sea route. Null when unknown |
+| `position_source` | text | yes |  | position_source of the vessel at the time of a LIVE_OTHER score. Otherwise null |
 
 Constraints:
 - `PRIMARY KEY (id)`
 - `FOREIGN KEY (mmsi) REFERENCES vessel(mmsi)`
-- `CHECK ((data_origin = ANY (ARRAY['LIVE_DIGITRAFFIC'::text, 'REPLAY'::text, 'SIMULATED'::text, 'SYNTHETIC'::text, 'PAID_TRIAL'::text])))`
+- `CHECK ((data_origin = ANY (ARRAY['LIVE_DIGITRAFFIC'::text, 'LIVE_OTHER'::text, 'REPLAY'::text, 'SIMULATED'::text, 'SYNTHETIC'::text, 'PAID_TRIAL'::text])))`
 - `CHECK ((eta_hours >= (0)::double precision))`
 - `CHECK ((eta_model_origin = ANY (ARRAY['LIVE_DIGITRAFFIC'::text, 'REPLAY'::text, 'SIMULATED'::text, 'SYNTHETIC'::text, 'PAID_TRIAL'::text])))`
+- `CHECK (((data_origin <> 'LIVE_OTHER'::text) OR (position_source IS NOT NULL)))`
+- `CHECK ((remaining_nm >= (0)::double precision))`
 - `CHECK ((risk_level = ANY (ARRAY['LOW'::text, 'MEDIUM'::text, 'HIGH'::text])))`
 - `CHECK (((risk_score >= (0)::double precision) AND (risk_score <= (100)::double precision)))`
 - `CHECK ((scorer = ANY (ARRAY['RULE'::text, 'ML'::text, 'RULE_FALLBACK'::text])))`
@@ -502,7 +506,7 @@ Triggers: `trg_signal_event_updated_at` (fn_set_updated_at)
 
 ## v_vessel_latest (view)
 
-Every vessel with its latest position and score. Both are null when older than 24 hours.
+Every vessel with its latest position and score. Both are null when older than 24 hours, the position of a simulated vessel after an hour on its clock.
 
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
@@ -557,18 +561,20 @@ Latest known data per vessel.
 | `width_m` | double precision | yes |  |  |
 | `draught_m` | double precision | yes |  |  |
 | `destination_raw` | text | yes |  | AIS free text typed by the crew |
-| `reported_eta` | timestamp with time zone | yes |  |  |
+| `reported_eta` | timestamp with time zone | yes |  | On the simulated clock for simulated vessels, see fn_vessel_time() |
 | `data_origin` | text | no |  |  |
 | `last_seen_at` | timestamp with time zone | yes |  |  |
 | `created_at` | timestamp with time zone | no | `now()` |  |
 | `updated_at` | timestamp with time zone | no | `now()` |  |
+| `position_source` | text | yes |  | Who heard the latest position when it came through Open Waters AIS, like aishub or station. Otherwise null |
 
 Constraints:
 - `PRIMARY KEY (mmsi)`
-- `CHECK ((data_origin = ANY (ARRAY['LIVE_DIGITRAFFIC'::text, 'REPLAY'::text, 'SIMULATED'::text, 'SYNTHETIC'::text, 'PAID_TRIAL'::text])))`
+- `CHECK ((data_origin = ANY (ARRAY['LIVE_DIGITRAFFIC'::text, 'LIVE_OTHER'::text, 'REPLAY'::text, 'SIMULATED'::text, 'SYNTHETIC'::text, 'PAID_TRIAL'::text])))`
 - `CHECK ((draught_m >= (0)::double precision))`
 - `CHECK ((length_m >= (0)::double precision))`
 - `CHECK (((mmsi >= 1) AND (mmsi <= 999999999)))`
+- `CHECK (((data_origin <> 'LIVE_OTHER'::text) OR (position_source IS NOT NULL)))`
 - `CHECK ((width_m >= (0)::double precision))`
 
 Triggers: `trg_vessel_audit` (fn_audit), `trg_vessel_audit_delete` (fn_audit), `trg_vessel_updated_at` (fn_set_updated_at)
@@ -590,16 +596,18 @@ Position history, trimmed by fn_purge_old_positions.
 | `nav_status` | integer | yes |  |  |
 | `data_origin` | text | no |  |  |
 | `geom` | geography(Point,4326) | yes | generated |  |
+| `position_source` | text | yes |  | Who heard the ship when the position came through Open Waters AIS. Otherwise null |
 
 Constraints:
 - `UNIQUE (mmsi, ts)`
 - `PRIMARY KEY (id)`
 - `CHECK (((cog >= (0)::double precision) AND (cog < (360)::double precision)))`
-- `CHECK ((data_origin = ANY (ARRAY['LIVE_DIGITRAFFIC'::text, 'REPLAY'::text, 'SIMULATED'::text, 'SYNTHETIC'::text, 'PAID_TRIAL'::text])))`
+- `CHECK ((data_origin = ANY (ARRAY['LIVE_DIGITRAFFIC'::text, 'LIVE_OTHER'::text, 'REPLAY'::text, 'SIMULATED'::text, 'SYNTHETIC'::text, 'PAID_TRIAL'::text])))`
 - `CHECK (((heading >= 0) AND (heading <= 359)))`
 - `CHECK (((lat >= ('-90'::integer)::double precision) AND (lat <= (90)::double precision)))`
 - `CHECK (((lon >= ('-180'::integer)::double precision) AND (lon <= (180)::double precision)))`
 - `CHECK (((nav_status >= 0) AND (nav_status <= 15)))`
+- `CHECK (((data_origin <> 'LIVE_OTHER'::text) OR (position_source IS NOT NULL)))`
 - `CHECK ((sog >= (0)::double precision))`
 
 Indexes:
@@ -617,18 +625,20 @@ Trips, with reported, predicted and actual arrival.
 | `origin_locode` | text | yes |  |  |
 | `dest_locode` | text | yes |  |  |
 | `started_at` | timestamp with time zone | yes |  |  |
-| `reported_eta` | timestamp with time zone | yes |  |  |
+| `reported_eta` | timestamp with time zone | yes |  | On the simulated clock for simulated vessels, see fn_vessel_time(). actual_arrival is always real time |
 | `predicted_eta` | timestamp with time zone | yes |  |  |
 | `actual_arrival` | timestamp with time zone | yes |  |  |
 | `status` | text | no |  |  |
 | `data_origin` | text | no |  |  |
 | `created_at` | timestamp with time zone | no | `now()` |  |
 | `updated_at` | timestamp with time zone | no | `now()` |  |
+| `position_source` | text | yes |  | position_source of the vessel when a LIVE_OTHER voyage began. Otherwise null |
 
 Constraints:
 - `PRIMARY KEY (id)`
 - `FOREIGN KEY (mmsi) REFERENCES vessel(mmsi)`
-- `CHECK ((data_origin = ANY (ARRAY['LIVE_DIGITRAFFIC'::text, 'REPLAY'::text, 'SIMULATED'::text, 'SYNTHETIC'::text, 'PAID_TRIAL'::text])))`
+- `CHECK ((data_origin = ANY (ARRAY['LIVE_DIGITRAFFIC'::text, 'LIVE_OTHER'::text, 'REPLAY'::text, 'SIMULATED'::text, 'SYNTHETIC'::text, 'PAID_TRIAL'::text])))`
+- `CHECK (((data_origin <> 'LIVE_OTHER'::text) OR (position_source IS NOT NULL)))`
 - `CHECK ((status = ANY (ARRAY['UNDERWAY'::text, 'ARRIVED'::text, 'UNKNOWN'::text])))`
 
 Indexes:
@@ -641,6 +651,7 @@ Triggers: `trg_voyage_audit` (fn_audit), `trg_voyage_updated_at` (fn_set_updated
 - `fn_audit()` returns `trigger`
 - `fn_purge_old_positions(hours integer DEFAULT 48)` returns `bigint`
 - `fn_set_updated_at()` returns `trigger`
+- `fn_vessel_time(origin text, at timestamp with time zone)` returns `timestamp with time zone`
 - `reporting.least_real(origins text[])` returns `text`
 - `reporting.origin_mix(origins text[])` returns `text`
 

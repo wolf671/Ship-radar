@@ -331,7 +331,7 @@ components:
         ts:
           type: string
           format: date-time
-          description: Time of the position (UTC)
+          description: Time of the position (UTC). For simulated vessels the time on their simulated clock
         lat:
           type: number
           minimum: -90
@@ -375,8 +375,8 @@ components:
           type: [number, 'null']
           minimum: 0
           description: |
-            Remaining distance to the destination in nautical miles. For simulated vessels backend divides it by the
-            simulator's speedup, so that it fits the speed they report.
+            Nautical miles left to the destination along the sea route, never less than the straight line. Null when
+            no sea route is known.
         sog_mean_6h:
           type: [number, 'null']
           minimum: 0
@@ -432,7 +432,7 @@ components:
           minimum: 0
           description: |
             Highest speed needed to get from one position to the next in the last 3 hours, from positions at least 30
-            seconds apart. For simulated vessels backend divides distances by the simulator's speedup.
+            seconds apart. As all durations, on the simulated clock for simulated vessels.
         sog_mean_3h:
           type: [number, 'null']
           minimum: 0

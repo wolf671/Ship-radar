@@ -12,6 +12,7 @@ const FIRST_RETRY_MS = 2000;
 const MAX_RETRY_MS = 30_000;
 /** The server sends a heartbeat every 15 seconds. Silence for longer means that the connection is dead. */
 const SILENCE_MS = 40_000;
+const MAX_ALERTS = 50;
 
 /**
  * The live stream. EventSource gives up after an HTTP error, for example while backend restarts, and does not notice a
@@ -21,7 +22,7 @@ const SILENCE_MS = 40_000;
 export class SseService {
   private readonly currentState = signal<StreamState>('connecting');
   private readonly openCount = signal(0);
-  private readonly lastAlert = signal<Alert | undefined>(undefined);
+  private readonly received = signal<readonly Alert[]>([]);
   private readonly latest = signal<ReadonlyMap<number, ReceivedUpdate>>(new Map());
 
   readonly state = this.currentState.asReadonly();
@@ -30,8 +31,8 @@ export class SseService {
   /** The latest update per vessel. A map, because a signal would skip events that arrive close together. */
   readonly updates = this.latest.asReadonly();
 
-  /** The newest alert. */
-  readonly alert = this.lastAlert.asReadonly();
+  /** The alerts since the page opened, newest first. A list, for the same reason. */
+  readonly alerts = this.received.asReadonly();
 
   private source?: EventSource;
   private timer?: ReturnType<typeof setTimeout>;
@@ -59,7 +60,8 @@ export class SseService {
     });
     source.addEventListener('alert', (event: MessageEvent<string>) => {
       this.expectEvent();
-      this.lastAlert.set(JSON.parse(event.data) as Alert);
+      const alert = JSON.parse(event.data) as Alert;
+      this.received.update((alerts) => [alert, ...alerts].slice(0, MAX_ALERTS));
     });
     source.addEventListener('error', () => this.reconnect());
   }

@@ -45,6 +45,8 @@ class RiskScoreEntity {
 
     Double delayHours;
 
+    Double remainingNm;
+
     @JdbcTypeCode(SqlTypes.JSON)
     List<String> etaReasons = List.of();
 

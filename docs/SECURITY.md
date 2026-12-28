@@ -17,6 +17,13 @@ What protects the app, above all the parts that use an LLM or run generated SQL.
 - ml keeps it as a secret value and logs only the type and status code of an error, never its text.
 - Without a key, with `LLM_PROVIDER=none` or with `DEMO_MODE=offline`, ml uses templates and contacts nobody.
 
+## Open Waters AIS
+
+- `OPENWATERS_CONTACT` is personal data if it is an email address. It goes only to ais.openwaters.io, and only when you fill it in. `OPENWATERS_TOKEN` goes there
+  too. Both stay in backend: no answer of the API, no log and no page contains them. Redirects are not followed.
+- Names and destinations of ships are untrusted text. The usual cleaning applies, and an unknown receiver name is shown as text.
+- Positions of these ships do not leave through CSV files, BI tools or generated SQL.
+
 ## What goes to Anthropic, only with a key
 
 | Feature | Sent | Not sent |

@@ -2,13 +2,15 @@
 
 ## Vessel data (live, replayed and simulated)
 
-`AIS_PROVIDER` in `.env` selects one or more, separated by commas.
+`AIS_PROVIDER` in `.env` selects one or more, separated by commas. `DEMO_MODE=live` (`start.bat --live`) runs `digitraffic`, `openwaters` and
+`simulator` together, whatever `AIS_PROVIDER` says.
 
 | Provider | What it does | Origin | Network |
 |---|---|---|---|
 | `simulator` (default) | 12 invented vessels on four routes to India and Sri Lanka | `SIMULATED` | none |
 | `replay` | Plays `data/replay/*.jsonl` in a loop, with current timestamps | `REPLAY` | none |
 | `digitraffic` | Live AIS around Finland, plus port calls | `LIVE_DIGITRAFFIC` | needed |
+| `openwaters` | Live AIS near India and the main chokepoints. Needs `OPENWATERS_CONTACT` | `LIVE_OTHER` | needed |
 | `datalastic` | Placeholder, never contacts the provider | `PAID_TRIAL` | none |
 
 `replay` and `digitraffic` cannot run together, because both write positions for the same real vessels.
@@ -50,10 +52,54 @@ Field handling:
 | `draught` | Decimetres |
 | `sog` 102.2 or more, `cog` 360, `heading` 511 | Not available: null |
 | `lat` 91, `lon` 181 | Not available: the position is dropped |
-| `eta` | Packed month, day, hour, minute in UTC, without a year. We take the year nearest to the message time |
+| `eta` | Packed month, day, hour, minute in UTC, without a year. We take the year nearest to the message time, but never more than 60 days ahead |
 
 On 2026-12-25, 417 of 664 usable ETAs had already passed, because crews do not always update them. Taking the next occurrence
 instead would have moved 317 of them about a year ahead.
+
+An ETA more than 60 days ahead is an old one of last year. On 2026-12-28, 165 of 989 live ETAs that had not passed by more than a day were that far
+ahead, and only one of those ships was over 100 m long and under way. Its destination was "NA".
+
+### Open Waters AIS
+
+Checked on 2026-12-26 against its [documentation](https://openwaters.io/api/ais/) and `/openapi.json`. How many ships it hears: [COVERAGE.md](COVERAGE.md).
+
+| Use | Endpoint | How often |
+|---|---|---|
+| Ships of an area | `GET https://ais.openwaters.io/v1/vessels?kind=vessel&max_age=30m&bbox=minLat,minLon,maxLat,maxLon` | each part once a minute |
+| Details of a ship | `GET https://ais.openwaters.io/v1/vessels/{mmsi}` | when a user opens the ship, then not again for 24 hours |
+
+- **Switch it on:** Open Waters asks every app who runs it. Put an email or web address in `OPENWATERS_CONTACT` in `.env`. It is sent to
+  ais.openwaters.io in the `User-Agent` of every request, and to nobody else. Without it, or with `DEMO_MODE=offline`, nothing is requested, and
+  the page "Coverage" says why.
+- **Areas:** India west, India east and Sri Lanka, Malacca and Singapore, Hormuz and Gulf, Aden and Bab el-Mandeb, Suez and north Red Sea. One
+  call may cover 100 square degrees, or 400 with a token. `Area.split` cuts the six areas into 10 parts, or 6 with a token.
+- **Limits:** 20 area calls a minute, 60 with a token, 120 of any kind. `CallLimit` counts them all. If the parts did not fit, they would take
+  turns. After HTTP 429 nothing is sent until `Retry-After` has passed, because each further call makes the lock-out longer.
+- **Token:** optional, `OPENWATERS_TOKEN`. One only: the terms forbid several to get past the limits.
+- **Origin:** `LIVE_OTHER`, and `position_source` names the receiver network: `aishub`, `station`, `udp`, `barentswatch`, `kystverket`.
+- **Left out:** records that Open Waters has from Digitraffic, because we get those ourselves, and from aisstream.io (see [Not used](#not-used)).
+  Buoys, base stations and aircraft too.
+- **The same ship from two providers:** the newest position wins, so a ship is on the map once. Its name and destination stay those of the other
+  provider while that one heard it in the last hour.
+- **Storage:** one row per ship and 5 minutes, which moves with the ship until the next 5 minutes begin. Rows and scores are kept for 72 hours.
+  Digitraffic positions keep their 48 hours. These ships are scored every 5 minutes.
+- **Simulated ships** stay, with their badge, where fewer than 10 live ships are heard.
+
+**Licence and credit.** Free for non-commercial use, with a credit wherever the data is shown. Not for navigation.
+See the [licence page](https://openwaters.io/ais/faq/license/).
+
+| Network | Credit or licence |
+|---|---|
+| all | "Open Waters AIS" with a link to https://openwaters.io/ais/ |
+| `aishub` | "AISHub" with a link to https://www.aishub.net |
+| `barentswatch`, `kystverket` | Norwegian licence for Open Government data (NLOD) 2.0 |
+| `station`, `udp` | Volunteers of Open Waters, Open Database License (ODbL) 1.0 |
+
+The map, "Coverage" and "About" show the credits.
+
+**Do not pass the positions on.** AISHub forbids that from 2027-01-01 and allows credited displays and statistics. So `lat`, `lon`, speed and
+course are empty for these ships in the reporting views, which feed the CSV files, BI tools and the page "Ask". There is no download of them.
 
 ### Files in data/replay
 
@@ -65,8 +111,8 @@ instead would have moved 317 of them about a year ahead.
 
 ### Sea routes
 
-`sea_route`: 192 shipping lanes from the demo ports and from Suez, Rotterdam, Shanghai, Cape Town and Fremantle to the demo ports, made by
-`ml/training/make_sea_routes.py` with searoute 1.7.1 (Apache-2.0). Not for navigation.
+`sea_route`: 192 shipping lanes from the demo ports and from Suez, Rotterdam, Shanghai, Cape Town and Fremantle to the first 12 demo ports, made by
+`ml/training/make_sea_routes.py` with searoute 1.7.1 (Apache-2.0). Not for navigation. The 12 lanes to Suez are those from Suez, reversed.
 
 ### Datalastic
 
@@ -74,7 +120,7 @@ instead would have moved 317 of them about a year ahead.
 
 ### Not used
 
-aisstream.io: the project brief says it shuts down on 2026-12-31.
+aisstream.io: it shuts down on 2026-12-31, and we found no terms for reuse. Positions that Open Waters has from there are dropped.
 
 ## Risk signals
 
@@ -153,7 +199,7 @@ Sheva), and a storm and a cyclone near Colombo at minute 5. See [DEMO_SCRIPT.md]
 
 | Data | Source | Terms |
 |---|---|---|
-| Detailed map | [OpenFreeMap](https://openfreemap.org), style `liberty`. No key and no request limit (checked 2026-12-25) | Credit on the map: "© OpenFreeMap © OpenMapTiles Data from OpenStreetMap", with links |
+| Detailed map | [OpenFreeMap](https://openfreemap.org), style `dark`, recoloured in the browser. No key and no request limit (checked 2026-12-25) | Credit on the map: "© OpenFreeMap © OpenMapTiles Data from OpenStreetMap", with links |
 | Bundled map, `web/public/assets/geo/ne_110m_land.geojson` | [Natural Earth](https://www.naturalearthdata.com) 1:110m land, v5.1.2, from the `nvkelso/natural-earth-vector` repository | Public domain |
 
 With the detailed map, the browser contacts `tiles.openfreemap.org`, which sees the user's IP address and the map area.
@@ -182,6 +228,7 @@ that before any commercial use.
 
 - Coordinates are rounded to 5 decimals (about 1 metre).
 - PortWatch gives Nhava Sheva the code `IN BOM` and Chennai no code. We use the UN/LOCODEs `INNSA` and `INMAA`.
+- Suez is `As Suways` (`port71`) there, looked up on 2026-12-26. Its UN/LOCODE is `EGSUZ`.
 - PortWatch covers only the Oresund, not the Great Belt or Little Belt. `danish_straits` is therefore the Oresund.
 - `wpi_number` is empty: the World Port Index site returned HTTP 503 on 2026-12-25.
 - PortWatch layers are public ArcGIS services at

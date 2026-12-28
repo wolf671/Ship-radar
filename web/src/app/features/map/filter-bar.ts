@@ -1,43 +1,53 @@
-import { ChangeDetectionStrategy, Component, computed, input, model, output } from '@angular/core';
-import { MatButton } from '@angular/material/button';
-import { MatChipsModule } from '@angular/material/chips';
+import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
 import { DataOrigin } from '../../core/api/models';
+import { riskColor, riskIcon } from '../../shared/risk-colors';
+import { toggle } from '../../shared/toggle';
 import { ORIGIN_LABELS } from '../../shared/ui/origin-badge';
-import { Region, REGIONS } from './regions';
 import { RiskChoice, VesselFilter } from './vessel-filter';
 
+const LEVELS: RiskChoice[] = ['HIGH', 'MEDIUM', 'LOW', 'UNKNOWN'];
+
+/** On its own, "LIVE" would not tell the two live sources apart. */
+const CHIP_LABELS: Record<DataOrigin, string> = {
+  ...ORIGIN_LABELS,
+  LIVE_DIGITRAFFIC: 'LIVE Digitraffic',
+  LIVE_OTHER: 'LIVE Open Waters',
+};
+
+/** Chips that choose the ships on the map. They also explain its colours. */
 @Component({
   selector: 'app-filter-bar',
-  imports: [MatButton, MatChipsModule],
   template: `
-    <mat-chip-listbox
-      multiple
-      aria-label="Risk level"
-      [value]="filter().risk"
-      (change)="setRisk($event.value)"
-    >
-      @for (level of levels; track level) {
-        <mat-chip-option [value]="level">
-          <span class="dot" [class]="level.toLowerCase()" aria-hidden="true"></span>{{ level }}
-        </mat-chip-option>
-      }
-    </mat-chip-listbox>
-    <mat-chip-listbox
-      multiple
-      aria-label="Data origin"
-      [value]="filter().origins"
-      (change)="setOrigins($event.value)"
-    >
-      @for (origin of originChoices(); track origin.value) {
-        <mat-chip-option [value]="origin.value">{{ origin.label }}</mat-chip-option>
-      }
-    </mat-chip-listbox>
-    <!-- Buttons, not chips: they move the map and hide nothing -->
-    <div role="group" aria-label="Go to region">
-      @for (region of regions; track region.name) {
-        <button matButton="outlined" (click)="regionSelect.emit(region)">{{ region.name }}</button>
+    <div role="group" aria-label="Risk level">
+      @for (level of levels; track level.value) {
+        <button
+          type="button"
+          class="chip"
+          [attr.aria-pressed]="filter().risk.includes(level.value)"
+          (click)="toggleRisk(level.value)"
+        >
+          <span [class]="level.icon" [style.color]="level.color" aria-hidden="true"></span
+          >{{ level.value }}
+        </button>
       }
     </div>
+    <div role="group" aria-label="Data origin">
+      @for (origin of originChoices(); track origin.value) {
+        <button
+          type="button"
+          class="chip"
+          [attr.aria-pressed]="filter().origins.includes(origin.value)"
+          (click)="toggleOrigin(origin.value)"
+        >
+          {{ origin.label }}
+        </button>
+      }
+    </div>
+    @if (filter().risk.length || filter().origins.length) {
+      <button type="button" class="chip clear" (click)="clear()">
+        <span class="pi pi-times" aria-hidden="true"></span>Clear
+      </button>
+    }
   `,
   styleUrl: './filter-bar.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -46,19 +56,24 @@ export class FilterBar {
   readonly filter = model.required<VesselFilter>();
   /** Only origins that occur are offered. */
   readonly origins = input.required<DataOrigin[]>();
-  readonly regionSelect = output<Region>();
 
-  protected readonly levels: RiskChoice[] = ['HIGH', 'MEDIUM', 'LOW', 'UNKNOWN'];
-  protected readonly regions = REGIONS;
+  protected readonly levels = LEVELS.map((value) => {
+    const level = value === 'UNKNOWN' ? null : value;
+    return { value, icon: riskIcon(level), color: riskColor(level) };
+  });
   protected readonly originChoices = computed(() =>
-    this.origins().map((value) => ({ value, label: ORIGIN_LABELS[value] })),
+    this.origins().map((value) => ({ value, label: CHIP_LABELS[value] })),
   );
 
-  protected setRisk(risk: RiskChoice[] | undefined): void {
-    this.filter.update((f) => ({ ...f, risk: risk ?? [] }));
+  protected toggleRisk(level: RiskChoice): void {
+    this.filter.update((f) => ({ ...f, risk: toggle(f.risk, level) }));
   }
 
-  protected setOrigins(origins: DataOrigin[] | undefined): void {
-    this.filter.update((f) => ({ ...f, origins: origins ?? [] }));
+  protected toggleOrigin(origin: DataOrigin): void {
+    this.filter.update((f) => ({ ...f, origins: toggle(f.origins, origin) }));
+  }
+
+  protected clear(): void {
+    this.filter.set({ risk: [], origins: [] });
   }
 }

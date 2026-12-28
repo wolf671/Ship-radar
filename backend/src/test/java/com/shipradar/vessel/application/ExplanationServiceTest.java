@@ -34,7 +34,7 @@ class ExplanationServiceTest {
         RiskScore risk = new RiskScore(Instant.EPOCH, 72, level, Map.of(), "Storm", null, null, List.of(), null, false,
                 List.of(), model, Scorer.ML, DataOrigin.SIMULATED);
         return new VesselDetail(new VesselSummary(7, "A", 70, 100.0, null, risk, DataOrigin.SIMULATED), null, null, null,
-                null, "COLOMBO", null, null, null);
+                null, "COLOMBO", null, null, null, null, null);
     }
 
     private void answers(LanguageProvider provider) {
@@ -79,6 +79,6 @@ class ExplanationServiceTest {
     @Test
     void hasNothingToExplainWithoutAScore() {
         VesselSummary summary = new VesselSummary(7, "A", 70, 100.0, null, null, DataOrigin.SIMULATED);
-        assertThat(service.explain(new VesselDetail(summary, null, null, null, null, null, null, null, null))).isEmpty();
+        assertThat(service.explain(new VesselDetail(summary, null, null, null, null, null, null, null, null, null, null))).isEmpty();
     }
 }

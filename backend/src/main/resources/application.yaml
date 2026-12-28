@@ -80,6 +80,7 @@ shipradar:
       url: https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services
   ingest:
     providers: ${AIS_PROVIDER:simulator}
+    demo-mode: ${DEMO_MODE:auto}
     queue-capacity: 20000
     arrival-radius-km: 5
     data-dir: ${REPLAY_DIR:../data/replay}
@@ -95,3 +96,7 @@ shipradar:
       mqtt-url: wss://meri.digitraffic.fi:443/mqtt
     datalastic:
       api-key: ${DATALASTIC_API_KEY:}
+    open-waters:
+      token: ${OPENWATERS_TOKEN:}
+      contact: ${OPENWATERS_CONTACT:}
+      api-url: https://ais.openwaters.io

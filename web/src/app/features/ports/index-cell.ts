@@ -9,12 +9,17 @@ import { OriginBadge } from '../../shared/ui/origin-badge';
   imports: [OriginBadge, PercentPipe],
   template: `
     @if (value() === null) {
-      No data yet
+      <span class="none">No data yet</span>
     } @else {
       {{ value() | percent }}
       @if (origin(); as origin) {
         <app-origin-badge [origin]="origin" />
       }
+    }
+  `,
+  styles: `
+    .none {
+      color: var(--muted);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

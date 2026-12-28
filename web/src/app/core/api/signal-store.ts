@@ -14,6 +14,11 @@ export class SignalStore {
   readonly loading = computed(() => this.resource.isLoading() && !this.resource.hasValue());
   readonly failed = computed(() => this.resource.error() !== undefined);
 
+  /** The user asks again after a failure. */
+  retry(): void {
+    this.resource.reload();
+  }
+
   constructor() {
     const timer = setInterval(() => this.resource.reload(), RELOAD_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));

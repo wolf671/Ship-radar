@@ -76,7 +76,7 @@ class LanguageControllersTest {
 
     @Test
     void explainsAScore() throws Exception {
-        VesselDetail vessel = new VesselDetail(null, null, null, null, null, null, null, null, null);
+        VesselDetail vessel = new VesselDetail(null, null, null, null, null, null, null, null, null, null, null);
         when(vessels.detail(7)).thenReturn(Optional.of(vessel));
         when(explanations.explain(any())).thenReturn(Optional.of(
                 new Explanation(7, "Rough seas.", LanguageProvider.ANTHROPIC, "v1", DataOrigin.SIMULATED)));

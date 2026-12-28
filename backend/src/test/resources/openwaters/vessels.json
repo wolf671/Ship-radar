@@ -1,0 +1,224 @@
+{
+ "attribution": {
+  "aishub": "Open Waters AIS (https://openwaters.io/ais/). AISHub (https://www.aishub.net)",
+  "aisstream": "Open Waters AIS (https://openwaters.io/ais/). aisstream.io",
+  "barentswatch": "Open Waters AIS (https://openwaters.io/ais/). Data delivered by BarentsWatch. Contains data under the Norwegian licence for Open Government data (NLOD) distributed by the Norwegian Coastal Administration.",
+  "station": "Open Waters AIS (https://openwaters.io/ais/)",
+  "udp": "Open Waters AIS (https://openwaters.io/ais/)"
+ },
+ "features": [
+  {
+   "geometry": {
+    "coordinates": [
+     103.804765,
+     1.2496366666666667
+    ],
+    "type": "Point"
+   },
+   "id": 477263300,
+   "properties": {
+    "beam": 27,
+    "callsign": "VRYH2",
+    "cog": 356.4,
+    "destination": "AEW ANCHORAGE",
+    "draught": 6.6,
+    "eta": "12-26 08:00",
+    "flag": "HK",
+    "heading": 286,
+    "imo": 9695119,
+    "kind": "vessel",
+    "length": 180,
+    "mmsi": 477263300,
+    "msg_type": "PositionReport",
+    "name": "SIMAG SHANGHAI",
+    "nav_status": 1,
+    "seen": "2026-12-26T13:08:30Z",
+    "sog": 0.2,
+    "source": "udp:bd9b86b759dd",
+    "station": "udp:bd9b86b759dd",
+    "to_bow": 164,
+    "to_port": 20,
+    "to_starboard": 7,
+    "to_stern": 16,
+    "type": 70
+   },
+   "type": "Feature"
+  },
+  {
+   "geometry": {
+    "coordinates": [
+     103.75722999999999,
+     1.290435
+    ],
+    "type": "Point"
+   },
+   "id": 563073310,
+   "properties": {
+    "beam": 9,
+    "callsign": "9V6867",
+    "cog": 222.8,
+    "flag": "SG",
+    "imo": 9387853,
+    "kind": "vessel",
+    "length": 26,
+    "mmsi": 563073310,
+    "msg_type": "ShipStaticData",
+    "name": "VB SUPER",
+    "seen": "2026-12-26T12:52:52Z",
+    "sog": 7.1,
+    "source": "aishub",
+    "station": "aishub",
+    "to_bow": 13,
+    "to_port": 5,
+    "to_starboard": 4,
+    "to_stern": 13,
+    "type": 52
+   },
+   "type": "Feature"
+  },
+  {
+   "geometry": {
+    "coordinates": [
+     103.69782166666667,
+     1.183775
+    ],
+    "type": "Point"
+   },
+   "id": 636020249,
+   "properties": {
+    "cog": 338,
+    "flag": "LR",
+    "heading": 288,
+    "kind": "vessel",
+    "mmsi": 636020249,
+    "msg_type": "PositionReport",
+    "nav_status": 1,
+    "seen": "2026-12-26T12:53:03Z",
+    "sog": 0,
+    "source": "udp:bd9b86b759dd",
+    "station": "udp:bd9b86b759dd"
+   },
+   "type": "Feature"
+  },
+  {
+   "geometry": {
+    "coordinates": [
+     103.74936666666667,
+     1.1890916666666667
+    ],
+    "type": "Point"
+   },
+   "id": 636013814,
+   "properties": {
+    "beam": 32,
+    "callsign": "A8PQ5",
+    "destination": "CL PUQ",
+    "draught": 7.5,
+    "eta": "12-24 02:10",
+    "flag": "LR",
+    "heading": 121,
+    "imo": 9377224,
+    "kind": "vessel",
+    "length": 205,
+    "mmsi": 636013814,
+    "msg_type": "ShipStaticData",
+    "name": "BOMAR HELSINKI",
+    "nav_status": 0,
+    "seen": "2026-12-26T11:31:53Z",
+    "sog": 0,
+    "source": "barentswatch",
+    "station": "barentswatch/satellite",
+    "to_bow": 164,
+    "to_port": 20,
+    "to_starboard": 12,
+    "to_stern": 41,
+    "type": 80
+   },
+   "type": "Feature"
+  },
+  {
+   "geometry": {
+    "coordinates": [
+     103.88206166666667,
+     1.267775
+    ],
+    "type": "Point"
+   },
+   "id": 563004190,
+   "properties": {
+    "beam": 18,
+    "callsign": "9V5833",
+    "cog": 0,
+    "destination": "SINGAPORE",
+    "draught": 3.4,
+    "eta": "06-27 20:00",
+    "flag": "SG",
+    "imo": 9188104,
+    "kind": "vessel",
+    "length": 8,
+    "mmsi": 563004190,
+    "msg_type": "StandardClassBPositionReport",
+    "name": "CRYSTAL VEDA",
+    "nav_status": 0,
+    "seen": "2026-12-23T06:20:51Z",
+    "sog": 0.1,
+    "source": "aisstream",
+    "station": "aisstream",
+    "to_bow": 5,
+    "to_port": 3,
+    "to_starboard": 15,
+    "to_stern": 3,
+    "type": 32
+   },
+   "type": "Feature"
+  },
+  {
+   "geometry": {
+    "coordinates": [
+     103.87615666666667,
+     1.265925
+    ],
+    "type": "Point"
+   },
+   "id": 563184700,
+   "properties": {
+    "callsign": "1187",
+    "cog": 0,
+    "destination": "AEW SPORE",
+    "eta": "01-13 08:00",
+    "imo": 9652193,
+    "kind": "gear",
+    "mmsi": 563184700,
+    "msg_type": "ExtendedClassBPositionReport",
+    "name": "AC BUOY NO.2   12.4V",
+    "seen": "2026-12-23T00:36:51Z",
+    "sog": 0,
+    "source": "aisstream",
+    "station": "aisstream"
+   },
+   "type": "Feature"
+  },
+  {
+   "geometry": {
+    "coordinates": [
+     103.89360333333335,
+     1.2585266666666668
+    ],
+    "type": "Point"
+   },
+   "id": 974010392,
+   "properties": {
+    "cog": 351.8,
+    "kind": "vessel",
+    "mmsi": 974010392,
+    "msg_type": "SafetyBroadcastMessage",
+    "seen": "2026-12-20T04:25:59Z",
+    "sog": 0.7,
+    "source": "station:ed25519:MeN_QM1Ms8t5PkYQAwTH2gXsUeqrfbc3pwdAQH-3dv8",
+    "station": "station:ed25519:MeN_QM1Ms8t5PkYQAwTH2gXsUeqrfbc3pwdAQH-3dv8"
+   },
+   "type": "Feature"
+  }
+ ],
+ "type": "FeatureCollection"
+}

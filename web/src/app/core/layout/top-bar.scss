@@ -1,0 +1,151 @@
+:host {
+  align-items: center;
+  backdrop-filter: blur(12px);
+  background: var(--glass);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow);
+  box-sizing: border-box;
+  display: flex;
+  gap: 12px;
+  height: var(--bar-height);
+  inset: var(--bar-margin) var(--bar-margin) auto;
+  padding: 0 8px 0 16px;
+  position: fixed;
+  z-index: 30;
+}
+
+h1 {
+  font: 600 16px/1 var(--font);
+  letter-spacing: -0.01em;
+  margin: 0;
+
+  a {
+    align-items: center;
+    border-radius: var(--radius-control);
+    color: var(--text);
+    display: flex;
+    gap: 8px;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  svg {
+    fill: none;
+    height: 28px;
+    stroke: var(--accent);
+    stroke-width: 2;
+    width: 28px;
+  }
+
+  .arc {
+    opacity: 0.55;
+  }
+
+  .hand {
+    fill: var(--accent);
+    stroke: none;
+  }
+}
+
+.nav {
+  margin: 0 auto;
+}
+
+.tools {
+  align-items: center;
+  display: flex;
+  gap: 4px;
+}
+
+.search {
+  align-items: center;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  color: var(--muted);
+  cursor: pointer;
+  display: flex;
+  gap: 8px;
+  height: 36px;
+  margin-right: 4px;
+  padding: 0 8px 0 12px;
+  transition: border-color var(--motion);
+
+  &:hover {
+    border-color: var(--accent);
+  }
+}
+
+kbd {
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text);
+  font: 500 11px/1.4 var(--font);
+  padding: 1px 5px;
+  white-space: nowrap;
+}
+
+p {
+  color: var(--muted);
+  margin: 0;
+}
+
+h3 {
+  color: var(--muted);
+  font: var(--font-small);
+  margin: 16px 0 4px;
+}
+
+dl {
+  align-items: center;
+  display: grid;
+  font: var(--font-small);
+  gap: 6px 12px;
+  grid-template-columns: auto 1fr;
+  margin: 0;
+}
+
+dd {
+  margin: 0;
+}
+
+/* The bar becomes a menu button and a search button. The menu has the rest */
+@media (max-width: 1099px) {
+  :host {
+    padding: 0 8px;
+  }
+
+  .nav {
+    margin: 0;
+    order: -1;
+  }
+
+  .tools {
+    margin-left: auto;
+  }
+}
+
+@media (max-width: 767px) {
+  app-alerts-popover,
+  app-health-popover,
+  .theme,
+  .more,
+  .wide {
+    display: none;
+  }
+
+  .search {
+    height: 40px;
+    justify-content: center;
+    margin: 0;
+    padding: 0;
+    width: 40px;
+  }
+
+  // The label of the data matters more than the name
+  h1:has(+ app-data-origin-pill p) .name {
+    display: none;
+  }
+}

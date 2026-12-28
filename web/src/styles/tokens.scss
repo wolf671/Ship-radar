@@ -1,0 +1,92 @@
+// Every colour, size and duration of the interface. Components use only these names.
+// The Optimus theme (core/theme/preset.ts), the map (core/theme/theme-service.ts) and the charts read them too.
+// tokens.spec.ts checks that text has a contrast of at least 4.5 to 1 in both themes.
+
+:root {
+  color-scheme: dark;
+
+  --bg: #0b1220;
+  --surface: #111a2b;
+  --raised: #18243a;
+  --border: #26344d;
+  --text: #e6edf7;
+  --muted: #93a4bd;
+  --accent: #4c9aff;
+  --on-accent: #0b1220;
+  --glass: rgb(17 26 43 / 92%);
+
+  // Only for risk, and always beside the word or an icon. As text only on --bg and --surface
+  --risk-high: #f0524f;
+  --risk-medium: #f5a524;
+  --risk-low: #3fb27f;
+  --risk-unknown: #7c8aa0;
+  --on-risk: #0b1220;
+
+  // Kinds of signals. Away from the risk colours, so nobody takes a storm for a score
+  --signal-chokepoint: #a78bfa;
+  --signal-congestion: #f472b6;
+  --signal-weather: #22d3ee;
+  --signal-disaster: #e6d8b8;
+  --signal-news: #5b8def;
+
+  --map-water: #0b1220;
+  --map-land: #1a2740;
+  --map-detail: #21304c;
+  --map-line: #3a4d70;
+  --map-label: #93a4bd;
+  --map-outline: #0b1220;
+
+  --shadow: 0 8px 24px rgb(0 0 0 / 32%);
+
+  --font: 'Inter Variable', system-ui, sans-serif;
+  --font-small: 400 12px/1.5 var(--font);
+  --font-body: 400 14px/1.5 var(--font);
+  --font-strong: 600 14px/1.5 var(--font);
+  --font-title: 600 18px/1.4 var(--font);
+  --font-page: 600 24px/1.3 var(--font);
+  --font-figure: 600 28px/1.3 var(--font);
+
+  --space: 8px;
+  --radius-panel: 12px;
+  --radius-control: 8px;
+  --bar-height: 56px;
+  --bar-margin: 12px;
+  /* Where pages and panels start below the floating bar */
+  --bar-space: calc(var(--bar-height) + 2 * var(--bar-margin));
+  --motion: 180ms ease-out;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --bg: #f4f7fb;
+  --surface: #ffffff;
+  --raised: #e9eff7;
+  --border: #cbd6e4;
+  --text: #142033;
+  --muted: #52617a;
+  --accent: #1d63c7;
+  --on-accent: #ffffff;
+  --glass: rgb(255 255 255 / 94%);
+
+  --risk-high: #c42b28;
+  --risk-medium: #8a5300;
+  --risk-low: #1b7a50;
+  --risk-unknown: #566379;
+  --on-risk: #ffffff;
+
+  --signal-chokepoint: #6d3fd1;
+  --signal-congestion: #b4237e;
+  --signal-weather: #0e7490;
+  --signal-disaster: #7a5b2e;
+  --signal-news: #1d4ed8;
+
+  --map-water: #cfddec;
+  --map-land: #f4f7fb;
+  --map-detail: #e3eaf3;
+  --map-line: #a3b3c9;
+  --map-label: #52617a;
+  --map-outline: #ffffff;
+
+  --shadow: 0 8px 24px rgb(20 32 51 / 16%);
+}

@@ -27,7 +27,7 @@ public final class AisNormalizer {
             return Optional.empty();
         }
         return Optional.of(new PositionReport(r.mmsi(), r.ts(), r.lat(), r.lon(), sog(r.sog()), cog(r.cog()),
-                range(r.heading(), 0, 359), range(r.navStatus(), 0, 15), r.origin()));
+                range(r.heading(), 0, 359), range(r.navStatus(), 0, 15), r.origin(), text(r.source())));
     }
 
     public static Optional<VesselStatic> vessel(VesselStatic v) {
@@ -36,7 +36,7 @@ public final class AisNormalizer {
         }
         return Optional.of(new VesselStatic(v.mmsi(), positive(v.imo()), text(v.name()), text(v.callSign()),
                 positive(v.shipType()), positive(v.lengthM()), positive(v.widthM()), positive(v.draughtM()),
-                text(v.destination()), v.reportedEta(), v.origin()));
+                text(v.destination()), v.reportedEta(), v.origin(), text(v.source())));
     }
 
     /** 102.3 means "not available" and 102.2 means "102.2 knots or more", which no ship reaches. */

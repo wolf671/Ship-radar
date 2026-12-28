@@ -1,45 +1,122 @@
 :host {
   display: block;
-  height: 100%;
+  height: 100dvh;
   overflow: hidden;
   position: relative;
 }
 
+.hidden {
+  clip-path: inset(50%);
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+app-map-view {
+  background: var(--map-water);
+}
+
 .top {
-  background: var(--mat-sys-surface-container);
-  border-radius: 12px;
-  box-shadow: var(--mat-sys-level2);
-  left: 12px;
-  max-width: calc(100% - 24px);
-  box-sizing: border-box;
-  padding: 8px 12px;
+  align-items: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  left: var(--bar-margin);
+  max-width: calc(100% - 2 * var(--bar-margin));
   position: absolute;
-  top: 12px;
+  top: var(--bar-space);
+
+  p {
+    align-items: center;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    display: flex;
+    flex-wrap: wrap;
+    font: var(--font-small);
+    gap: 4px 8px;
+    margin: 0;
+    min-height: 20px;
+    padding: 4px 10px;
+  }
 }
 
-.count {
-  font: var(--mat-sys-body-small);
-  margin: 4px 0 0;
+.signals {
+  align-items: center;
+  color: var(--muted);
+  display: inline-flex;
+  gap: 6px;
 }
 
-app-vessel-panel {
-  bottom: 40px;
-  max-width: calc(100% - 24px);
+app-dock {
+  bottom: calc(var(--credits-height, 20px) + 16px);
+  left: 0;
   position: absolute;
-  right: 12px;
-  top: 12px;
-  width: 320px;
+  right: 0;
 }
 
 app-map-credits {
   bottom: 0;
   left: 0;
+  max-width: 100%;
   position: absolute;
 }
 
-@media (max-width: 900px) {
-  app-vessel-panel {
-    max-height: 55%;
+app-vessel-drawer {
+  bottom: calc(var(--credits-height, 20px) + 16px);
+  position: absolute;
+  right: var(--bar-margin);
+  top: var(--bar-space);
+  width: 400px;
+  z-index: 20;
+}
+
+.drawer-in {
+  animation: slide var(--motion);
+}
+
+.drawer-out {
+  animation: slide var(--motion) reverse;
+}
+
+@keyframes slide {
+  from {
+    opacity: 0;
+    transform: translateX(32px);
+  }
+}
+
+@media (max-width: 1099px) {
+  /* Beside the open panel there is no middle left */
+  app-dock:has(+ app-vessel-drawer) {
+    right: 412px;
+  }
+}
+
+@media (max-width: 767px) {
+  app-dock,
+  app-dock:has(+ app-vessel-drawer) {
+    bottom: calc(var(--credits-height, 28px) + 8px);
+    right: 0;
+  }
+
+  app-vessel-drawer {
+    border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+    bottom: 0;
+    height: 62dvh;
+    left: 0;
+    right: 0;
     top: auto;
+    width: auto;
+  }
+
+  @keyframes slide {
+    from {
+      opacity: 0;
+      transform: translateY(64px);
+    }
   }
 }

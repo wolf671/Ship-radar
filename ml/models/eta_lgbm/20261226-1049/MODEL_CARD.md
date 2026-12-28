@@ -1,4 +1,4 @@
-# ETA model 20261225-1535-6db33e0
+# ETA model 20261226-1049
 
 **Not for navigation.** Predicts the hours until a ship is at its berth, to find ships that will be
 later than their crew reports. It feeds `predicted_delay` in the risk score and the vessel panel.
@@ -32,6 +32,7 @@ By mean error the model beats every baseline in every group of the test samples.
 
 - MAE is the mean absolute error, P90 the error that 90% of the samples stay below.
 - `distance_speed`: remaining distance / mean speed of the last 6 hours, at least 1 knot.
+  The distance is always real nautical miles along the sea route, for simulated ships too.
 - `reported_eta`: what the crew entered in AIS. Only for samples that have one.
 
 ## Limits
@@ -47,5 +48,4 @@ By mean error the model beats every baseline in every group of the test samples.
 
 - LightGBM 4.7.0, objective l1, 63 leaves,
   613 trees, seed 42
-- Trained at 2026-12-25T15:35:10+00:00
-- Uncommitted changes in `ml/` during training: yes
+- Trained at 2026-12-26T10:49:22+00:00

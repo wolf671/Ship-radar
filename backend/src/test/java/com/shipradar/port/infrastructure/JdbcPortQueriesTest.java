@@ -46,7 +46,7 @@ class JdbcPortQueriesTest {
 
     @Test
     void indexIsTheSeverityOfTheCurrentSignal() {
-        assertThat(ports.ports()).hasSize(12).allSatisfy(port -> assertThat(port.congestionIdx()).isNull());
+        assertThat(ports.ports()).hasSize(13).allSatisfy(port -> assertThat(port.congestionIdx()).isNull());
         assertThat(ports.chokepoints()).hasSize(6);
 
         signal("old", "CONGESTION", 0.9, "INNSA", null, "3 days", "2 days");

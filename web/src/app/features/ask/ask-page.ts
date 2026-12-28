@@ -1,9 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { MatButton } from '@angular/material/button';
-import { MatChipsModule } from '@angular/material/chips';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInput } from '@angular/material/input';
 import { ApiClient } from '../../core/api/api-client';
 import { AskValue } from '../../core/api/models';
 import { errorMessage } from '../../core/interceptors/error-interceptor';
@@ -26,15 +22,7 @@ export const SUGGESTIONS = [
 
 @Component({
   selector: 'app-ask-page',
-  imports: [
-    EmptyState,
-    Loading,
-    MatButton,
-    MatChipsModule,
-    MatFormFieldModule,
-    MatInput,
-    OriginBadge,
-  ],
+  imports: [EmptyState, Loading, OriginBadge],
   templateUrl: './ask-page.html',
   styleUrl: './ask-page.scss',
   host: { class: 'page' },

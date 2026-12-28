@@ -64,8 +64,9 @@ class JdbcRiskStore implements RiskStore {
         jdbc.batchUpdate("""
                 INSERT INTO risk_score (mmsi, scored_at, risk_score, risk_level, components, top_reason, eta_hours,
                                         delay_hours, eta_reasons, eta_model_origin, anomaly_flag, anomaly_reasons, scorer,
-                                        model_version, data_origin)
-                VALUES (?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?::jsonb, ?, ?, ?::jsonb, ?, ?, ?)
+                                        model_version, data_origin, remaining_nm, position_source)
+                VALUES (?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?::jsonb, ?, ?, ?::jsonb, ?, ?, ?, ?,
+                        CASE WHEN ? = 'LIVE_OTHER' THEN (SELECT coalesce(position_source, 'openwaters') FROM vessel WHERE mmsi = ?) END)
                 """, scores, 500, (statement, item) -> {
                     Score s = item.score();
                     Object[] values = {s.mmsi(), at, s.riskScore(), s.riskLevel().name(),
@@ -73,7 +74,8 @@ class JdbcRiskStore implements RiskStore {
                         json.writeValueAsString(s.etaReasons()),
                         s.etaModelOrigin() == null ? null : s.etaModelOrigin().name(),
                         s.anomalyFlag(), json.writeValueAsString(s.anomalyReasons()), s.scorer().name(),
-                        s.modelVersion(), item.origin().name()};
+                        s.modelVersion(), item.origin().name(), item.remainingNm(),
+                        item.origin().name(), s.mmsi()};
                     for (int i = 0; i < values.length; i++) {
                         statement.setObject(i + 1, values[i]);
                     }
@@ -82,7 +84,10 @@ class JdbcRiskStore implements RiskStore {
 
     @Override
     public int deleteOlderThan(Duration age) {
-        return jdbc.update("DELETE FROM risk_score WHERE scored_at < now() - make_interval(secs => ?)",
-                (double) age.toSeconds());
+        // Ships from Open Waters AIS are many, so their scores are kept as long as their positions
+        return jdbc.update("""
+                DELETE FROM risk_score WHERE scored_at < now() - make_interval(secs => ?)
+                    OR data_origin = 'LIVE_OTHER' AND scored_at < now() - interval '72 hours'
+                """, (double) age.toSeconds());
     }
 }

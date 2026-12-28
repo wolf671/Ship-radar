@@ -1,42 +1,43 @@
-import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal } from '@angular/core';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatSelectModule } from '@angular/material/select';
-import { MatTableModule } from '@angular/material/table';
-import { RouterLink } from '@angular/router';
+import { DatePipe, ViewportScroller } from '@angular/common';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  Injector,
+  linkedSignal,
+} from '@angular/core';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiClient } from '../../core/api/api-client';
 import { PortRisk } from '../../core/api/models';
 import { SystemStatusStore } from '../../core/api/system-status-store';
 import { everyMinute } from '../../shared/every-minute';
-import { RelativeTimePipe } from '../../shared/pipes/relative-time-pipe';
 import { sourceState } from '../../shared/signals';
-import { EmptyState } from '../../shared/ui/empty-state';
+import { ErrorState } from '../../shared/ui/error-state';
 import { Loading } from '../../shared/ui/loading';
 import { ORIGIN_LABELS, OriginBadge } from '../../shared/ui/origin-badge';
 import { RiskBadge } from '../../shared/ui/risk-badge';
-import { StatusDot } from '../../shared/ui/status-dot';
-import { RiskPage } from '../risk/risk-page';
+import { TopRisk } from '../risk/top-risk';
 import { ChartCard } from './chart-card';
 import { delayChart, originText, portsChart, trendChart } from './charts';
 import { EtaAccuracyCard } from './eta-accuracy-card';
+import { SystemHealth } from './system-health';
 
 @Component({
   selector: 'app-dashboard-page',
   imports: [
     ChartCard,
     DatePipe,
-    EmptyState,
+    ErrorState,
     EtaAccuracyCard,
     Loading,
-    MatFormFieldModule,
-    MatSelectModule,
-    MatTableModule,
     OriginBadge,
-    RelativeTimePipe,
     RiskBadge,
-    RiskPage,
     RouterLink,
-    StatusDot,
+    SystemHealth,
+    TopRisk,
   ],
   templateUrl: './dashboard-page.html',
   styleUrl: './dashboard-page.scss',
@@ -45,27 +46,26 @@ import { EtaAccuracyCard } from './eta-accuracy-card';
 })
 export class DashboardPage {
   private readonly api = inject(ApiClient);
-  protected readonly store = inject(SystemStatusStore);
-  protected readonly sources = computed(() => this.store.status()?.dataSources ?? []);
+  private readonly status = inject(SystemStatusStore).status;
+  protected readonly sources = computed(() => this.status()?.dataSources ?? []);
   protected readonly healthy = computed(
     () => this.sources().filter((s) => sourceState(s) === 'up').length,
   );
-  protected readonly state = sourceState;
-  protected readonly columns = ['source', 'success', 'records', 'error'];
 
-  private readonly summary = this.api.reportSummary();
+  protected readonly summary = this.api.reportSummary();
   protected readonly totals = computed(() =>
     this.summary.hasValue() ? this.summary.value() : undefined,
   );
   protected readonly mix = computed(() => originText(this.totals()?.originMix ?? {}));
   protected readonly modelNote = computed(() => {
+    if (!this.totals()) return '';
     const origin = this.totals()?.etaModelOrigin;
     return origin
       ? `The arrival model is trained on ${ORIGIN_LABELS[origin]} data.`
       : 'Estimated from distance and mean speed.';
   });
 
-  private readonly portsAtRisk = this.api.portsAtRisk();
+  protected readonly portsAtRisk = this.api.portsAtRisk();
   protected readonly ports = computed(() =>
     this.portsAtRisk.hasValue() ? this.portsAtRisk.value() : [],
   );
@@ -79,8 +79,12 @@ export class DashboardPage {
   protected readonly port = computed(() => this.ports().find((p) => p.locode === this.locode()));
   protected readonly portName = computed(() => this.port()?.name ?? 'the port');
   protected readonly late = this.api.lateShips(this.locode);
+  /** A simulated ship can also be SYNTHETIC, when made-up headlines count in its score. */
+  protected readonly lateSimulated = computed(
+    () => this.late.hasValue() && this.late.value().some((s) => !s.dataOrigin.startsWith('LIVE')),
+  );
 
-  private readonly trend = this.api.congestionTrend(this.locode);
+  protected readonly trend = this.api.congestionTrend(this.locode);
   private readonly days = computed(() => (this.trend.hasValue() ? this.trend.value() : []));
   protected readonly waiting = computed(() =>
     trendChart(this.days(), 'vesselsWaiting', 'Ships waiting'),
@@ -89,7 +93,7 @@ export class DashboardPage {
     trendChart(this.days(), 'portwatchCalls', 'Port calls'),
   );
 
-  private readonly delays = this.api.delayByRoute();
+  protected readonly delays = this.api.delayByRoute();
   private readonly groups = computed(() => (this.delays.hasValue() ? this.delays.value() : []));
   protected readonly routes = computed(() => delayChart(this.groups(), 'ROUTE'));
   protected readonly chokepoints = computed(() => delayChart(this.groups(), 'CHOKEPOINT'));
@@ -104,10 +108,20 @@ export class DashboardPage {
     this.delays,
     this.accuracy,
   ];
-  protected readonly failed = computed(() => this.reports.some((r) => r.error()));
 
   constructor() {
     everyMinute(() => this.reports.forEach((r) => r.reload()));
+
+    // The router goes to a linked section at once, and then the charts above push it away
+    const section = inject(ActivatedRoute).snapshot.fragment;
+    if (!section) return;
+    const scroller = inject(ViewportScroller);
+    const injector = inject(Injector);
+    const loaded = effect(() => {
+      if (this.reports.some((r) => r.isLoading())) return;
+      loaded.destroy();
+      afterNextRender(() => scroller.scrollToAnchor(section), { injector });
+    });
   }
 
   protected pick(name: string): void {

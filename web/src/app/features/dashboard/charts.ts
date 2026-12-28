@@ -3,20 +3,20 @@ import { RISK_COLORS } from '../../shared/risk-colors';
 import { ORIGIN_LABELS } from '../../shared/ui/origin-badge';
 import { ChartData } from './chart-card';
 
-const TEXT = 'var(--mat-sys-on-surface)';
-const MUTED = 'var(--mat-sys-on-surface-variant)';
-const LINE = 'var(--mat-sys-outline-variant)';
-const SURFACE = 'var(--mat-sys-surface)';
-const MARK = 'var(--mat-sys-primary)';
+const TEXT = 'var(--text)';
+const MUTED = 'var(--muted)';
+const LINE = 'var(--border)';
+const SURFACE = 'var(--surface)';
+const MARK = 'var(--accent)';
 const MAX_BARS = 12;
 const COUNTRIES = new Intl.DisplayNames(['en'], { type: 'region' });
 
 const BASE = {
   animation: false,
   useUTC: true,
-  textStyle: { fontFamily: 'Segoe UI, system-ui, sans-serif', color: TEXT },
+  textStyle: { fontFamily: 'Inter Variable, system-ui, sans-serif', color: TEXT },
   tooltip: {
-    backgroundColor: 'var(--mat-sys-surface-container-high)',
+    backgroundColor: 'var(--raised)',
     borderColor: LINE,
     textStyle: { color: TEXT },
     confine: true,

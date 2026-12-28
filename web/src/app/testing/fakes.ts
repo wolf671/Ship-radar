@@ -1,4 +1,5 @@
-import { Signal, VesselUpdate, VesselSummary } from '../core/api/models';
+import { vi } from 'vitest';
+import { MapVessel, Signal, VesselUpdate, VesselSummary } from '../core/api/models';
 
 /** Stands in for the browser's EventSource. */
 export class FakeEventSource extends EventTarget {
@@ -31,6 +32,27 @@ export class FakeEventSource extends EventTarget {
   }
 }
 
+/** What the browser has and the test environment does not. Undo with vi.unstubAllGlobals(). */
+export function stubBrowser(): void {
+  vi.stubGlobal('EventSource', FakeEventSource);
+  vi.stubGlobal('matchMedia', (media: string) =>
+    Object.assign(new EventTarget(), {
+      media,
+      matches: false,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    }),
+  );
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
+    },
+  );
+}
+
 export function update(mmsi: number, changes: Partial<VesselUpdate> = {}): VesselUpdate {
   return {
     mmsi,
@@ -58,9 +80,26 @@ export function summary(mmsi: number, changes: Partial<VesselSummary> = {}): Ves
       sog: 10,
       cog: 80,
       navStatus: 0,
+      source: null,
       dataOrigin: 'SIMULATED',
     },
     risk: null,
+    dataOrigin: 'SIMULATED',
+    ...changes,
+  };
+}
+
+export function mapVessel(mmsi: number, changes: Partial<MapVessel> = {}): MapVessel {
+  return {
+    mmsi,
+    name: `SHIP ${mmsi}`,
+    lengthM: 200,
+    lat: 5,
+    lon: 65,
+    sog: 10,
+    cog: 80,
+    riskLevel: null,
+    riskScore: null,
     dataOrigin: 'SIMULATED',
     ...changes,
   };

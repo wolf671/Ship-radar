@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.shipradar.DatabaseTest;
 import com.shipradar.common.domain.DataOrigin;
 import com.shipradar.risk.domain.RiskLevel;
+import com.shipradar.vessel.api.MapVessel;
 import com.shipradar.vessel.api.Position;
 import com.shipradar.vessel.api.VesselDetail;
 import com.shipradar.vessel.api.VesselSummary;
@@ -23,7 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class JdbcVesselQueriesTest {
 
-    private static final VesselFilter ALL = new VesselFilter(null, null, null);
+    private static final VesselFilter ALL = new VesselFilter(null, null, null, null);
 
     @Autowired
     private VesselQueries queries;
@@ -63,12 +64,51 @@ class JdbcVesselQueriesTest {
     }
 
     @Test
+    void theMapGetsAllVesselsOfItsArea() {
+        assertThat(queries.map(null)).extracting(MapVessel::mmsi).containsExactly(1, 2);
+        assertThat(queries.map(List.of(170.0, 0.0, 180.0, 20.0))).singleElement().satisfies(vessel -> {
+            assertThat(vessel.name()).isEqualTo("ONE");
+            assertThat(vessel.riskLevel()).isEqualTo(RiskLevel.HIGH);
+            assertThat(vessel.dataOrigin()).isEqualTo(DataOrigin.REPLAY);
+        });
+    }
+
+    @Test
+    void textFindsNamesAndTheStartOfTheMmsi() {
+        assertThat(mmsis(new VesselFilter(null, "wo", null, null))).containsExactly(2);
+        assertThat(mmsis(new VesselFilter(null, "1", null, null))).containsExactly(1);
+        assertThat(mmsis(new VesselFilter(null, "%", null, null))).as("no wildcard").isEmpty();
+    }
+
+    @Test
+    void aSimulatedVesselThatStoppedSendingLeavesTheMap() {
+        jdbc.sql("UPDATE vessel_position SET data_origin = 'SIMULATED' WHERE mmsi = 1").update();
+        // 5 minutes are 50 on the simulated clock
+        position(1, "5 minutes", 11, 178);
+        jdbc.sql("UPDATE vessel_position SET data_origin = 'SIMULATED' WHERE mmsi = 1").update();
+        assertThat(mmsis(ALL)).contains(1);
+
+        jdbc.sql("DELETE FROM vessel_position WHERE mmsi = 1 AND ts > now() - interval '6 minutes'").update();
+        assertThat(mmsis(ALL)).as("silent for 100 minutes on its clock").doesNotContain(1);
+    }
+
+    @Test
+    void namesWhoHeardAShipFromOpenWaters() {
+        jdbc.sql("UPDATE vessel SET data_origin = 'LIVE_OTHER', position_source = 'aishub' WHERE mmsi = 2").update();
+        jdbc.sql("UPDATE vessel_position SET data_origin = 'LIVE_OTHER', position_source = 'aishub' WHERE mmsi = 2").update();
+
+        assertThat(queries.detail(2).orElseThrow().summary().position().source()).isEqualTo("aishub");
+        assertThat(queries.track(2, 1)).extracting(Position::source).containsExactly("aishub");
+        assertThat(queries.list(ALL, 10, 0).items()).extracting(v -> v.position().source()).containsExactly(null, "aishub");
+    }
+
+    @Test
     void listFiltersAndPages() {
-        assertThat(mmsis(new VesselFilter(List.of(20.0, 50.0, 30.0, 70.0), null, null))).containsExactly(2);
-        assertThat(mmsis(new VesselFilter(List.of(175.0, 0.0, -175.0, 20.0), null, null)))
+        assertThat(mmsis(new VesselFilter(List.of(20.0, 50.0, 30.0, 70.0), null, null, null))).containsExactly(2);
+        assertThat(mmsis(new VesselFilter(List.of(175.0, 0.0, -175.0, 20.0), null, null, null)))
                 .as("across the 180 degree meridian").containsExactly(1);
-        assertThat(mmsis(new VesselFilter(null, DataOrigin.LIVE_DIGITRAFFIC, null))).containsExactly(2);
-        assertThat(mmsis(new VesselFilter(null, null, RiskLevel.HIGH))).containsExactly(1);
+        assertThat(mmsis(new VesselFilter(null, null, DataOrigin.LIVE_DIGITRAFFIC, null))).containsExactly(2);
+        assertThat(mmsis(new VesselFilter(null, null, null, RiskLevel.HIGH))).containsExactly(1);
 
         var second = queries.list(ALL, 1, 1);
         assertThat(second.items()).extracting(VesselSummary::mmsi).containsExactly(2);
@@ -89,6 +129,22 @@ class JdbcVesselQueriesTest {
         VesselDetail detail = queries.detail(1).orElseThrow();
         assertThat(detail.destLocode()).isEqualTo("INNSA");
         assertThat(detail.predictedEta()).isEqualTo(detail.summary().risk().ts().plus(Duration.ofMinutes(630)));
+    }
+
+    @Test
+    void theArrivalOfASimulatedVesselIsOnItsOwnClock() {
+        jdbc.sql("UPDATE risk_score SET eta_hours = 10.5, remaining_nm = 150 WHERE mmsi = 1").update();
+        jdbc.sql("INSERT INTO voyage (mmsi, dest_locode, status, data_origin) VALUES (1, 'INNSA', 'UNDERWAY', 'SIMULATED')").update();
+        assertThat(queries.detail(1).orElseThrow().simulatedClock()).as("a replay of real ships").isNull();
+
+        jdbc.sql("UPDATE vessel SET data_origin = 'SIMULATED' WHERE mmsi = 1").update();
+        VesselDetail detail = queries.detail(1).orElseThrow();
+
+        assertThat(detail.remainingNm()).isEqualTo(150);
+        assertThat(detail.simulatedClock().speedup()).isEqualTo(10);
+        // Scored one minute ago, which is 10 minutes on the simulated clock
+        assertThat(Duration.between(detail.simulatedClock().time(), detail.predictedEta()))
+                .isCloseTo(Duration.ofMinutes(630 - 10), Duration.ofMinutes(3));
     }
 
     @Test

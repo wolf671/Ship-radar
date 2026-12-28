@@ -1,28 +1,33 @@
 <h2>Ask</h2>
+<p class="lead">Questions about ships, ports, risk or delays, in plain words.</p>
 <form (submit)="$event.preventDefault(); ask(question.value)">
-  <mat-form-field>
-    <mat-label>Question about ships, ports, risk or delays</mat-label>
-    <input matInput #question name="question" maxlength="500" autocomplete="off" [value]="text()" />
-  </mat-form-field>
-  <button matButton="filled" [disabled]="resource.isLoading()">Ask</button>
+  <input
+    #question
+    class="field"
+    name="question"
+    maxlength="500"
+    autocomplete="off"
+    aria-label="Question"
+    placeholder="Which ships are late?"
+    [value]="text()"
+  />
+  <button class="button primary" [disabled]="resource.isLoading()">Ask</button>
 </form>
-<mat-chip-set aria-label="Suggested questions">
+<div class="chips" role="group" aria-label="Suggested questions">
   @for (suggestion of suggestions; track suggestion) {
-    <mat-chip-option
-      [selectable]="false"
-      [disabled]="resource.isLoading()"
-      (click)="ask(suggestion)"
-    >
+    <button type="button" class="chip" [disabled]="resource.isLoading()" (click)="ask(suggestion)">
       {{ suggestion }}
-    </mat-chip-option>
+    </button>
   }
-</mat-chip-set>
+</div>
 
-<div aria-live="polite">
+<div class="panel card answer" aria-live="polite">
   @if (resource.isLoading()) {
     <app-loading />
   } @else if (error(); as message) {
-    <app-empty-state title="No answer">{{ message }}</app-empty-state>
+    <app-empty-state title="No answer" icon="pi pi-exclamation-triangle">
+      {{ message }}
+    </app-empty-state>
   } @else if (answer(); as a) {
     <section aria-label="Answer">
       <h3>{{ a.question }}</h3>
@@ -54,7 +59,7 @@
 
       @if (a.rows.length > 0) {
         <div class="table-scroll">
-          <table>
+          <table class="table">
             <thead>
               <tr>
                 @for (column of a.columns; track $index) {
@@ -77,7 +82,9 @@
           <p class="credit">Only the first {{ a.rows.length }} rows are shown.</p>
         }
       } @else {
-        <app-empty-state title="No results">The query found nothing that matches.</app-empty-state>
+        <app-empty-state title="No results">
+          The query found nothing that matches. Ask in other words, or pick a question above.
+        </app-empty-state>
       }
 
       <details>
@@ -85,5 +92,9 @@
         <pre><code>{{ a.sql }}</code></pre>
       </details>
     </section>
+  } @else {
+    <app-empty-state title="No question yet" icon="pi pi-comments">
+      Type one, or pick a question above. The answer shows the data and the query behind it.
+    </app-empty-state>
   }
 </div>

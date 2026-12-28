@@ -3,6 +3,8 @@ package com.shipradar.common.api;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -19,10 +21,13 @@ import com.shipradar.risk.domain.RiskLevel;
 import com.shipradar.signal.application.SignalQueries;
 import com.shipradar.signal.domain.SignalType;
 import com.shipradar.stream.application.StreamHub;
+import com.shipradar.vessel.api.MapVessel;
 import com.shipradar.vessel.api.Position;
+import com.shipradar.vessel.api.SimulatedClock;
 import com.shipradar.vessel.api.VesselDetail;
 import com.shipradar.vessel.api.VesselSummary;
 import com.shipradar.vessel.application.VesselFilter;
+import com.shipradar.vessel.application.VesselParticulars;
 import com.shipradar.vessel.application.VesselQueries;
 import java.time.Instant;
 import java.util.List;
@@ -43,7 +48,7 @@ class ControllersTest {
 
     private static final Instant TS = Instant.parse("2026-12-25T10:00:00Z");
     private static final Position POSITION =
-            new Position(TS, 18.9, 72.8, 0.1, null, 1, DataOrigin.SIMULATED);
+            new Position(TS, 18.9, 72.8, 0.1, null, 1, null, DataOrigin.SIMULATED);
     private static final VesselSummary VESSEL =
             new VesselSummary(999000001, "DEMO", 70, 200.0, POSITION, null, DataOrigin.SIMULATED);
     private static final Port PORT =
@@ -54,6 +59,9 @@ class ControllersTest {
 
     @Autowired
     private VesselQueries vessels;
+
+    @Autowired
+    private VesselParticulars particulars;
 
     @Autowired
     private PortQueries ports;
@@ -68,36 +76,71 @@ class ControllersTest {
     void vesselListPassesTheFiltersOn() throws Exception {
         when(vessels.list(any(), anyInt(), anyInt())).thenReturn(new PageResponse<>(List.of(VESSEL), 1, 10, 5));
 
-        mvc.perform(get("/api/v1/vessels?bbox=68,-5.5,80,25&origin=SIMULATED&riskLevel=HIGH&limit=10&offset=5"))
+        mvc.perform(get("/api/v1/vessels?bbox=68,-5.5,80,25&q=demo&origin=SIMULATED&riskLevel=HIGH&limit=10&offset=5"))
                 .andExpect(status().isOk())
                 .andExpect(content().json("""
                         {"items": [{"mmsi": 999000001, "name": "DEMO", "shipType": 70, "lengthM": 200.0, "risk": null,
                             "position": {"ts": "2026-12-25T10:00:00Z", "lat": 18.9, "lon": 72.8, "sog": 0.1,
-                                         "cog": null, "navStatus": 1, "dataOrigin": "SIMULATED"},
+                                         "cog": null, "navStatus": 1, "source": null, "dataOrigin": "SIMULATED"},
                             "dataOrigin": "SIMULATED"}],
                          "total": 1, "limit": 10, "offset": 5}
                         """, JsonCompareMode.STRICT));
 
-        verify(vessels).list(new VesselFilter(List.of(68.0, -5.5, 80.0, 25.0), DataOrigin.SIMULATED, RiskLevel.HIGH),
-                10, 5);
+        verify(vessels).list(new VesselFilter(List.of(68.0, -5.5, 80.0, 25.0), "demo", DataOrigin.SIMULATED,
+                RiskLevel.HIGH), 10, 5);
     }
 
     @Test
     void vesselListHasDefaults() throws Exception {
         mvc.perform(get("/api/v1/vessels")).andExpect(status().isOk());
 
-        verify(vessels).list(new VesselFilter(null, null, null), 500, 0);
+        verify(vessels).list(new VesselFilter(null, null, null, null), 500, 0);
+    }
+
+    @Test
+    void theMapIsNotAVesselNumber() throws Exception {
+        when(vessels.map(List.of(68.0, -5.5, 80.0, 25.0))).thenReturn(List.of(new MapVessel(1, null, null, 18.9, 72.8,
+                null, null, null, null, DataOrigin.LIVE_OTHER)));
+
+        mvc.perform(get("/api/v1/vessels/map?bbox=68,-5.5,80,25"))
+                .andExpect(content().json("""
+                        [{"mmsi": 1, "name": null, "lengthM": null, "lat": 18.9, "lon": 72.8, "sog": null, "cog": null,
+                          "riskLevel": null, "riskScore": null, "dataOrigin": "LIVE_OTHER"}]
+                        """, JsonCompareMode.STRICT));
+        mvc.perform(get("/api/v1/vessels/map?bbox=68,x,80,25")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void openingAShipAsksForItsParticularsOnlyWhenOpenWatersFoundIt() throws Exception {
+        when(vessels.detail(1)).thenReturn(Optional.of(detail(DataOrigin.LIVE_OTHER)));
+        when(vessels.detail(2)).thenReturn(Optional.of(detail(DataOrigin.LIVE_DIGITRAFFIC)));
+        when(particulars.refresh(1)).thenReturn(true);
+
+        mvc.perform(get("/api/v1/vessels/1")).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/vessels/2")).andExpect(status().isOk());
+
+        verify(particulars).refresh(1);
+        verify(particulars, never()).refresh(2);
+        verify(vessels, times(2)).detail(1);
+    }
+
+    private static VesselDetail detail(DataOrigin origin) {
+        return new VesselDetail(new VesselSummary(1, null, null, null, null, null, origin), null, null, null, null, null,
+                null, null, null, null, null);
     }
 
     @Test
     void vesselDetailIsFlat() throws Exception {
         when(vessels.detail(999000001)).thenReturn(Optional.of(
-                new VesselDetail(VESSEL, 9111111, "CALL", 32.0, 11.5, "IN NSA", "INNSA", TS, null)));
+                new VesselDetail(VESSEL, 9111111, "CALL", 32.0, 11.5, "IN NSA", "INNSA", 812.5, new SimulatedClock(TS, 10),
+                        TS, null)));
 
         mvc.perform(get("/api/v1/vessels/999000001"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.mmsi").value(999000001))
                 .andExpect(jsonPath("$.position.lat").value(18.9))
+                .andExpect(jsonPath("$.remainingNm").value(812.5))
+                .andExpect(jsonPath("$.simulatedClock.speedup").value(10))
                 .andExpect(jsonPath("$.destLocode").value("INNSA"));
     }
 
@@ -105,7 +148,7 @@ class ControllersTest {
     void trackIsGeoJson() throws Exception {
         when(vessels.exists(1)).thenReturn(true);
         when(vessels.track(1, 6)).thenReturn(List.of(POSITION,
-                new Position(TS.plusSeconds(60), 19.0, 72.9, null, null, null, DataOrigin.LIVE_DIGITRAFFIC)));
+                new Position(TS.plusSeconds(60), 19.0, 72.9, null, null, null, null, DataOrigin.LIVE_DIGITRAFFIC)));
 
         mvc.perform(get("/api/v1/vessels/1/track"))
                 .andExpect(content().json("""

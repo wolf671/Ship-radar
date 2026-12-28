@@ -100,6 +100,74 @@ class IngestServiceTest {
     }
 
     @Test
+    void openWatersMovesOneRowPerFiveMinutes() {
+        Instant start = now.minusSeconds(1200).truncatedTo(ChronoUnit.HOURS).plusSeconds(1200);
+        start = start.isAfter(now.minusSeconds(700)) ? start.minusSeconds(3600) : start;
+        AisSink sink = ingest.sinkFor(SOURCE);
+        for (int seconds : new int[] {0, 60, 240, 300, 360, 330}) {
+            sink.position(heard(start.plusSeconds(seconds), seconds / 100.0, "aishub"));
+            ingest.flush();
+        }
+
+        assertThat(jdbc.sql("SELECT lat FROM vessel_position WHERE mmsi = ? ORDER BY ts").param(MMSI).query(Double.class)
+                .list()).as("the last of each 5 minutes, and nothing older").containsExactly(2.4, 3.6);
+        assertThat(vessel()).containsEntry("data_origin", "LIVE_OTHER").containsEntry("position_source", "aishub");
+    }
+
+    @Test
+    void twoProvidersMakeOneShipWithTheNewestPosition() {
+        AisSink sink = ingest.sinkFor(SOURCE);
+        sink.position(heard(now.minusSeconds(100), 1, "udp"));
+        sink.position(new PositionReport(MMSI, now.minusSeconds(50), 2, 25, 5.0, 90.0, 90, 0, DataOrigin.LIVE_DIGITRAFFIC));
+        sink.position(heard(now.minusSeconds(70), 3, "udp"));
+        ingest.flush();
+        assertThat(latest()).containsEntry("lat", 2.0).containsEntry("position_origin", "LIVE_DIGITRAFFIC");
+        assertThat(vessel()).containsEntry("data_origin", "LIVE_DIGITRAFFIC").containsEntry("position_source", null);
+
+        sink.position(heard(now, 4, "udp"));
+        ingest.flush();
+        assertThat(latest()).containsEntry("lat", 4.0).containsEntry("position_origin", "LIVE_OTHER");
+        assertThat(vessel()).containsEntry("data_origin", "LIVE_OTHER").containsEntry("position_source", "udp");
+    }
+
+    @Test
+    void openWatersFillsGapsButLeavesTheDataOfAnotherProvider() {
+        AisSink sink = ingest.sinkFor(SOURCE);
+        sink.vessel(described("NAME", null, 100.0));
+        ingest.flush();
+        sink.vessel(described(null, "HELSINKI", null));
+        sink.position(heard(now, 59, "aishub"));
+        ingest.flush();
+        assertThat(vessel()).containsEntry("name", "NAME").containsEntry("destination_raw", "HELSINKI")
+                .containsEntry("length_m", 100.0);
+        assertThat(voyages()).singleElement().satisfies(voyage -> assertThat(voyage)
+                .containsEntry("data_origin", "LIVE_OTHER").containsEntry("position_source", "aishub"));
+
+        sink.position(new PositionReport(MMSI, now.plusSeconds(1), 59, 25, 5.0, 90.0, 90, 0, DataOrigin.LIVE_DIGITRAFFIC));
+        ingest.flush();
+        sink.vessel(described("OTHER", null, null));
+        ingest.flush();
+        assertThat(vessel()).containsEntry("name", "NAME").containsEntry("data_origin", "LIVE_DIGITRAFFIC");
+    }
+
+    private Map<String, Object> vessel() {
+        return jdbc.sql("SELECT * FROM vessel WHERE mmsi = ?").param(MMSI).query().singleRow();
+    }
+
+    private Map<String, Object> latest() {
+        return jdbc.sql("SELECT * FROM v_vessel_latest WHERE mmsi = ?").param(MMSI).query().singleRow();
+    }
+
+    private static PositionReport heard(Instant ts, double lat, String source) {
+        return new PositionReport(MMSI, ts, lat, 25, 5.0, 90.0, 90, 0, DataOrigin.LIVE_OTHER, source);
+    }
+
+    private static VesselStatic described(String name, String destination, Double length) {
+        return new VesselStatic(MMSI, null, name, null, null, length, null, null, destination, null, DataOrigin.LIVE_OTHER,
+                "aishub");
+    }
+
+    @Test
     void aFullQueueDropsMessagesInsteadOfBlocking() {
         AisSink sink = ingest.sinkFor(SOURCE);
         for (int i = 0; i < 25_000; i++) {

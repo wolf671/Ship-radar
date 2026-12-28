@@ -9,7 +9,7 @@ import java.util.UUID;
 public record VoyageState(int mmsi, String destination, Instant reportedEta, DataOrigin origin, Instant ts, Double lat,
         Double lon, Double sog, Voyage latest) {
 
-    /** The newest voyage of the vessel. */
+    /** The newest voyage of the vessel. Its arrival is on the clock of the ETA, which is simulated for a simulated vessel. */
     public record Voyage(UUID id, String destLocode, VoyageStatus status, Instant reportedEta, Instant actualArrival) {
     }
 

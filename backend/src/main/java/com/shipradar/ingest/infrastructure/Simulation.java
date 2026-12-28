@@ -2,6 +2,7 @@ package com.shipradar.ingest.infrastructure;
 
 import com.shipradar.common.domain.DataOrigin;
 import com.shipradar.ingest.domain.PositionReport;
+import com.shipradar.ingest.domain.SimClock;
 import com.shipradar.ingest.domain.VesselStatic;
 import java.time.Duration;
 import java.time.Instant;
@@ -15,8 +16,8 @@ import java.util.Random;
  * The simulated fleet: the 12 vessels of the demo seed. Everything is a function of the seed and the time, so a restart
  * continues where the vessels were and the same input always gives the same track.
  *
- * <p>Vessels cover {@code knots * speedup} of distance but report {@code knots}, as a real ship would. Times are real:
- * the AIS gap lasts 40 minutes on the clock.
+ * <p>Speeds, distances and durations are those of real ships, on the {@link SimClock}. That clock runs faster, which is
+ * the only reason why the vessels move faster on the map. Reports carry the real time.
  */
 final class Simulation {
 
@@ -26,31 +27,28 @@ final class Simulation {
     /** Incidents repeat after this time. */
     static final Duration INCIDENT_PERIOD = Duration.ofHours(2);
 
-    /** The mean speed of 6 hours needs it, or a slowdown looks normal. It also holds a complete AIS gap. */
-    static final Duration HISTORY = Duration.ofHours(6);
-
-    private static final double DWELL_HOURS = 0.5;
+    private static final double DWELL_HOURS = 5;
     private static final double[] BAB_EL_MANDEB = {12.7, 43.3};
     private static final double[] NHAVA_SHEVA_ANCHORAGE = {18.85, 72.75};
 
     // The slow vessel goes back and forth: normal speed, slow into the strait, slow out of it, normal speed.
-    // One hour each, so that the mean speed of the last 6 hours stays at least twice the slow speed
-    private static final double FAST_HOURS = 0.5;
-    private static final double HALF_CYCLE_HOURS = 1;
+    // Three hours each, so that the mean speed of the last 6 hours stays at least twice the slow speed
+    static final double FAST_HOURS = 1.5;
+    static final double HALF_CYCLE_HOURS = 3;
 
-    /** Time the slow vessel lost before. Its crew never updated the ETA, so it shows a clear delay. */
-    private static final double LOST_HOURS = 8;
+    /**
+     * How much too early the crew of the slow vessel promised to arrive: it counted on 15 knots and sails less than 13. So
+     * the vessel turns HIGH in the strait, with and without ml, whatever the time of day.
+     */
+    private static final double LOST_HOURS = 28;
 
     /** Where the slow vessel of the demo story is when it slows down, before the strait. */
     private static final double APPROACH_NM = 20;
 
-    /** The crew of the slow vessel promised too much. More than {@link #LOST_HOURS}, so that it turns HIGH without ml too. */
-    private static final double STORY_LOST_HOURS = 12;
-
     /** The vessels of the demo story drop anchor this long after each other. */
-    private static final int ANCHOR_SECONDS = 15;
+    private static final int ANCHOR_SECONDS = 150;
 
-    /** When the incidents of the offline demo happen. Without a story they repeat, or are always there. */
+    /** When the incidents of the offline demo happen, in real time. Without a story they repeat, or are always there. */
     record Story(Instant slowdown, Instant queue) {
     }
 
@@ -86,49 +84,52 @@ final class Simulation {
     }
 
     private final Map<String, Route> routes;
-    private final int speedup;
+    private final SimClock clock;
     private final long seed;
     private final Story story;
 
-    Simulation(Map<String, Route> routes, int speedup, long seed) {
-        this(routes, speedup, seed, null);
+    Simulation(Map<String, Route> routes, SimClock clock, long seed) {
+        this(routes, clock, seed, null);
     }
 
     /** @param story null without one */
-    Simulation(Map<String, Route> routes, int speedup, long seed, Story story) {
+    Simulation(Map<String, Route> routes, SimClock clock, long seed, Story story) {
         for (Ship ship : FLEET) {
             if (!routes.containsKey(ship.route())) {
                 throw new IllegalArgumentException("sim_routes.json has no route " + ship.route());
             }
         }
         this.routes = Map.copyOf(routes);
-        this.speedup = speedup;
+        this.clock = clock;
         this.seed = seed;
-        this.story = story;
+        this.story = story == null ? null : new Story(clock.at(story.slowdown()), clock.at(story.queue()));
     }
 
     /** Empty while the vessel sends nothing. */
-    Optional<PositionReport> position(Ship ship, Instant at) {
+    Optional<PositionReport> position(Ship ship, Instant time) {
+        Instant at = clock.at(time);
         if (ship.behaviour() == Behaviour.AIS_GAP
                 && Math.floorMod(at.getEpochSecond(), INCIDENT_PERIOD.toSeconds()) < GAP.toSeconds()) {
             return Optional.empty();
         }
         State state = state(ship, at);
-        Random noise = random(ship, at.getEpochSecond());
+        Random noise = random(ship, time.getEpochSecond());
         boolean moving = state.navStatus() == 0;
         double knots = moving ? state.knots() + noise.nextDouble(-0.3, 0.3) : noise.nextDouble(0, 0.3);
         double course = (state.course() + noise.nextDouble(-2, 2) + 360) % 360;
-        return Optional.of(new PositionReport(ship.mmsi(), at, round(state.lat(), 6), round(state.lon(), 6),
+        return Optional.of(new PositionReport(ship.mmsi(), time, round(state.lat(), 6), round(state.lon(), 6),
                 round(knots, 1), round(course, 1) % 360, (int) Math.round(state.course()) % 360, state.navStatus(),
                 DataOrigin.SIMULATED));
     }
 
-    VesselStatic vessel(Ship ship, Instant at) {
-        State state = state(ship, at);
+    /** With the ETA on the simulated clock. */
+    VesselStatic vessel(Ship ship, Instant time) {
+        State state = state(ship, clock.at(time));
         return new VesselStatic(ship.mmsi(), null, ship.name(), "SIM%02d".formatted(ship.mmsi() % 100), ship.type(),
                 ship.length(), ship.width(), ship.draught(), state.destination(), state.eta(), DataOrigin.SIMULATED);
     }
 
+    /** From here on all times are simulated. */
     private State state(Ship ship, Instant at) {
         return switch (ship.behaviour()) {
             case SAIL, AIS_GAP -> sailing(ship, at);
@@ -142,13 +143,13 @@ final class Simulation {
         Route route = routes.get(ship.route());
         Random random = random(ship, 0);
         double knots = random.nextDouble(12, 17);
-        double sailHours = route.line().length() / (knots * speedup);
+        double sailHours = route.line().length() / knots;
         double leg = sailHours + DWELL_HOURS;
         double inCycle = (hours(at) + random.nextDouble() * 2 * leg) % (2 * leg);
         boolean outward = inCycle < leg;
         double inLeg = outward ? inCycle : inCycle - leg;
         boolean moving = inLeg < sailHours;
-        double done = Math.min(inLeg, sailHours) * knots * speedup;
+        double done = Math.min(inLeg, sailHours) * knots;
         SeaRoute.Place place = route.line().at(outward ? done : route.line().length() - done);
         return new State(place.lat(), place.lon(), knots, outward ? place.bearing() : opposite(place.bearing()),
                 moving ? 0 : 1, outward ? route.destination() : route.origin(),
@@ -162,12 +163,11 @@ final class Simulation {
         boolean outward = inCycle < HALF_CYCLE_HOURS;
         double sinceStart = outward ? inCycle : 2 * HALF_CYCLE_HOURS - inCycle;
         boolean slow = sinceStart > FAST_HOURS;
-        double done = speedup * (Math.min(sinceStart, FAST_HOURS) * knots
-                + Math.max(0, sinceStart - FAST_HOURS) * SLOW_KNOTS);
-        double section = speedup * (FAST_HOURS * knots + (HALF_CYCLE_HOURS - FAST_HOURS) * SLOW_KNOTS);
+        double done = Math.min(sinceStart, FAST_HOURS) * knots + Math.max(0, sinceStart - FAST_HOURS) * SLOW_KNOTS;
+        double section = FAST_HOURS * knots + (HALF_CYCLE_HOURS - FAST_HOURS) * SLOW_KNOTS;
         double strait = route.line().closestTo(BAB_EL_MANDEB[0], BAB_EL_MANDEB[1]);
         SeaRoute.Place place = route.line().at(strait - section + done);
-        double plannedHours = (route.line().length() - strait + section) / (knots * speedup) - LOST_HOURS;
+        double plannedHours = (route.line().length() - strait + section) / knots - LOST_HOURS;
         return new State(place.lat(), place.lon(), slow ? SLOW_KNOTS : knots,
                 outward ? place.bearing() : opposite(place.bearing()), 0, route.destination(),
                 minute(at.plusMillis((long) ((plannedHours - inCycle) * 3_600_000))));
@@ -188,8 +188,8 @@ final class Simulation {
         double start = route.line().closestTo(BAB_EL_MANDEB[0], BAB_EL_MANDEB[1]) - APPROACH_NM;
         double since = hours(at) - hours(story.slowdown());
         double now = since < 0 ? knots : SLOW_KNOTS;
-        SeaRoute.Place place = route.line().at(start + since * now * speedup);
-        double plannedHours = (route.line().length() - start) / (knots * speedup) - STORY_LOST_HOURS;
+        SeaRoute.Place place = route.line().at(start + since * now);
+        double plannedHours = (route.line().length() - start) / knots - LOST_HOURS;
         return new State(place.lat(), place.lon(), now, place.bearing(), 0, route.destination(),
                 minute(story.slowdown().plusMillis((long) (plannedHours * 3_600_000))));
     }
@@ -203,7 +203,7 @@ final class Simulation {
         double knots = random.nextDouble(12, 17);
         Instant arrival = story.queue().minusSeconds((long) ANCHOR_SECONDS * (ship.mmsi() % 3));
         double toGo = Math.max(0, hours(arrival) - hours(at));
-        SeaRoute.Place place = route.line().at(route.line().length() - toGo * knots * speedup);
+        SeaRoute.Place place = route.line().at(route.line().length() - toGo * knots);
         return new State(place.lat() + north, place.lon() + east, toGo > 0 ? knots : 0, place.bearing(), toGo > 0 ? 0 : 1,
                 "JNPT", minute(arrival));
     }

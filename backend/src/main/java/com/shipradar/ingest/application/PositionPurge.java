@@ -6,7 +6,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/** Keeps 48 hours of positions. */
+/** Keeps 48 hours of positions. The database function keeps those of Open Waters AIS, which are far fewer, for 72. */
 @Component
 class PositionPurge {
 

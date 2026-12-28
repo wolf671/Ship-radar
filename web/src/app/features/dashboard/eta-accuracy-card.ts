@@ -9,7 +9,7 @@ const ENOUGH = 30;
   selector: 'app-eta-accuracy-card',
   template: `
     @for (group of groups(); track group.live) {
-      <h3>{{ group.live ? 'Real ships' : 'Simulated or recorded ships' }}</h3>
+      <h4>{{ group.live ? 'Real ships' : 'Simulated or recorded ships' }}</h4>
       @if (group.rows.length > 0) {
         <p>
           @if (!group.live) {
@@ -23,7 +23,7 @@ const ENOUGH = 30;
           }
         </p>
         <div class="table-scroll">
-          <table>
+          <table class="table">
             <thead>
               <tr>
                 <th scope="col">Predicted</th>
@@ -61,29 +61,13 @@ const ENOUGH = 30;
   styles: `
     :host {
       display: block;
-      font: var(--mat-sys-body-medium);
-    }
-    h3 {
-      font: var(--mat-sys-title-medium);
-      margin: 16px 0 0;
     }
     p {
-      margin: 4px 0;
+      margin: 4px 0 8px;
       max-width: 80ch;
     }
-    table {
-      border-collapse: collapse;
-      font-variant-numeric: tabular-nums;
-    }
-    th,
-    td {
-      border-bottom: 1px solid var(--mat-sys-outline-variant);
-      padding: 8px 24px 8px 0;
-      text-align: left;
-    }
-    tbody th {
-      font-weight: inherit;
-      white-space: nowrap;
+    .table-scroll + .credit {
+      margin-bottom: 24px;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

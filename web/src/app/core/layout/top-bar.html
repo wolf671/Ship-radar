@@ -1,0 +1,103 @@
+<h1>
+  <a routerLink="/">
+    <!-- A radar sweep with a ship's bow as its hand -->
+    <svg viewBox="0 0 32 32" aria-hidden="true">
+      <circle cx="16" cy="16" r="14" />
+      <path class="arc" d="M16 8a8 8 0 1 1-8 8" />
+      <path class="hand" d="M16 18 24.5 5 19 19.5z" />
+    </svg>
+    <span class="name">Ship Risk Radar</span>
+  </a>
+</h1>
+<app-data-origin-pill />
+<p-megamenu
+  #menu
+  class="nav"
+  ariaLabel="Pages"
+  breakpoint="1099px"
+  [class.none]="active() < 0"
+  [style.--active]="active()"
+  [model]="model()"
+  [pt]="attributes()"
+>
+  <ng-template #item let-item>
+    @if (item.routerLink) {
+      <a
+        class="p-megamenu-item-link"
+        tabindex="-1"
+        [routerLink]="item.routerLink"
+        [fragment]="item.fragment"
+      >
+        <ng-container
+          [ngTemplateOutlet]="content"
+          [ngTemplateOutletContext]="{ $implicit: item }"
+        />
+      </a>
+    } @else {
+      <a class="p-megamenu-item-link" tabindex="-1">
+        <ng-container
+          [ngTemplateOutlet]="content"
+          [ngTemplateOutletContext]="{ $implicit: item }"
+        />
+        @if (item.items) {
+          <span class="pi pi-angle-down" aria-hidden="true"></span>
+        }
+      </a>
+    }
+  </ng-template>
+</p-megamenu>
+<ng-template #content let-item>
+  @if (item.icon) {
+    <span [class]="item.icon" aria-hidden="true"></span>
+  }
+  <span class="line">
+    {{ item.label }}
+    @if (item['hint']) {
+      <small>{{ item['hint'] }}</small>
+    }
+  </span>
+</ng-template>
+
+<div class="tools">
+  <button type="button" class="search" (click)="searched.emit()">
+    <span class="pi pi-search" aria-hidden="true"></span>
+    <span class="wide">Search</span>
+    <kbd class="wide">Ctrl K</kbd>
+  </button>
+  <app-alerts-popover />
+  <app-health-popover />
+  <button
+    type="button"
+    class="icon-button theme"
+    [attr.aria-label]="themeLabel()"
+    [title]="themeLabel()"
+    (click)="theme.toggle()"
+  >
+    <span
+      class="pi"
+      [class.pi-sun]="theme.theme() === 'dark'"
+      [class.pi-moon]="theme.theme() === 'light'"
+      aria-hidden="true"
+    ></span>
+  </button>
+  <app-bar-popover #more class="more" label="More" heading="More">
+    <span button class="pi pi-ellipsis-v" aria-hidden="true"></span>
+    <p>
+      <a [routerLink]="about.path" (click)="more.hide()">{{ about.label }}</a><br />
+      {{ about.hint }}
+    </p>
+    <h3>Keyboard</h3>
+    <dl>
+      <dt><kbd>Ctrl K</kbd></dt>
+      <dd>Search ships, ports and pages</dd>
+      <dt><kbd>Tab</kbd></dt>
+      <dd>Next menu, filter or panel</dd>
+      <dt><kbd>← →</kbd></dt>
+      <dd>Move in a menu, the dock or the tabs</dd>
+      <dt><kbd>Enter</kbd></dt>
+      <dd>Open or switch</dd>
+      <dt><kbd>Esc</kbd></dt>
+      <dd>Close</dd>
+    </dl>
+  </app-bar-popover>
+</div>

@@ -72,7 +72,7 @@ class ScoringJob {
             List<Candidate> part = candidates.subList(from, Math.min(from + MlScorer.MAX_BATCH, candidates.size()));
             List<Score> results = score(part.stream().map(Candidate::features).toList(), weights);
             for (int i = 0; i < part.size(); i++) {
-                scores.add(new OriginatedScore(results.get(i), part.get(i).origin()));
+                scores.add(new OriginatedScore(results.get(i), part.get(i).origin(), part.get(i).remainingNm()));
             }
         }
         store.save(scores, Instant.now());

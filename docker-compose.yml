@@ -60,6 +60,8 @@ services:
       RECORD_REPLAY: ${RECORD_REPLAY:-false}
       DIGITRAFFIC_USER: ${DIGITRAFFIC_USER:-YourTeam/ShipRiskRadar 0.1}
       DATALASTIC_API_KEY: ${DATALASTIC_API_KEY:-}
+      OPENWATERS_CONTACT: ${OPENWATERS_CONTACT:-}
+      OPENWATERS_TOKEN: ${OPENWATERS_TOKEN:-}
       REPLAY_DIR: /data/replay
       FIXTURE_DIR: /data/fixtures
     volumes:

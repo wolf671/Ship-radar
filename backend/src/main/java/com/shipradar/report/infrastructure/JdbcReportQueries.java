@@ -106,6 +106,8 @@ class JdbcReportQueries implements ReportQueries {
                        reporting.least_real(array_agg(DISTINCT data_origin)) AS data_origin,
                        reporting.least_real(array_agg(DISTINCT eta_model_origin)) AS eta_model_origin
                 FROM reporting.v_eta_accuracy
+                -- Only a port knows when a real ship arrived, and no port reports to us for ships from Open Waters AIS
+                WHERE data_origin <> 'LIVE_OTHER'
                 GROUP BY data_origin LIKE 'LIVE%', hours_before
                 ORDER BY data_origin LIKE 'LIVE%' DESC, hours_before DESC
                 """)
@@ -162,6 +164,8 @@ class JdbcReportQueries implements ReportQueries {
                 SELECT current_date, dest_locode, sum(risk_score), count(*), count(*) FILTER (WHERE risk_level = 'HIGH'),
                        reporting.least_real(array_agg(DISTINCT data_origin))
                 FROM reporting.v_risk_flat WHERE dest_locode IS NOT NULL AND scored_at > now() - interval '10 minutes'
+                  -- The table does not say who the provider is
+                  AND data_origin <> 'LIVE_OTHER'
                 GROUP BY dest_locode
                 ON CONFLICT (day, port_locode) DO UPDATE
                 SET score_sum = d.score_sum + excluded.score_sum, score_count = d.score_count + excluded.score_count,

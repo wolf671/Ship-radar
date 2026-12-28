@@ -58,7 +58,7 @@ class AskServiceTest {
         assertThat(answer.question()).isEqualTo("How many?");
         assertThat(answer.sql()).isEqualTo("SELECT count(*) AS ships FROM reporting.v_port_risk_summary");
         assertThat(answer.columns()).containsExactly("ships");
-        assertThat(answer.rows()).hasToString("[[12]]");
+        assertThat(answer.rows()).hasToString("[[13]]");
         assertThat(answer.truncated()).isFalse();
         assertThat(answer.provider()).isEqualTo(LanguageProvider.ANTHROPIC);
         assertThat(logged()).isEqualTo("I | system | How many? | SELECT count(*) AS ships FROM v_port_risk_summary"

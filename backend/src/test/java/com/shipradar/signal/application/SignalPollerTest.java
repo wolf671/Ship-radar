@@ -252,8 +252,8 @@ class SignalPollerTest {
 
         List<Cell> cells = store.cells(100);
         assertThat(cells).contains(new Cell(-0.5, 60.5, null), new Cell(18.91732, 72.93965, "INNSA"));
-        assertThat(cells.subList(0, 12)).allSatisfy(cell -> assertThat(cell.locode()).isNotNull());
-        assertThat(cells.subList(12, cells.size())).allSatisfy(cell -> assertThat(cell.locode()).isNull());
+        assertThat(cells.subList(0, 13)).allSatisfy(cell -> assertThat(cell.locode()).isNotNull());
+        assertThat(cells.subList(13, cells.size())).allSatisfy(cell -> assertThat(cell.locode()).isNull());
         assertThat(store.cells(3)).hasSize(3);
     }
 

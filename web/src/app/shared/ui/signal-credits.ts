@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { OpenWatersCredit } from './open-waters-credit';
 
 /** The credits that the signal sources ask for. See docs/DATA_SOURCES.md. */
 @Component({
   selector: 'app-signal-credits',
+  imports: [OpenWatersCredit],
   template: `
     @for (source of sources(); track source) {
       @switch (source) {
@@ -23,6 +25,9 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
             >Ship counts:
             <a href="https://portwatch.imf.org">International Monetary Fund, PortWatch</a></span
           >
+        }
+        @case ('ais-openwaters') {
+          <span>Congestion: calculated from <app-open-waters-credit /></span>
         }
         @case ('ais') {
           <span

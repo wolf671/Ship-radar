@@ -1,5 +1,6 @@
 import json
 import math
+import re
 import time
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
@@ -131,6 +132,7 @@ def test_training_writes_the_model_its_metadata_and_card(trained: tuple[Path, di
     directory, metadata = trained
     folder = directory / metadata["version"]
 
+    assert re.fullmatch(r"\d{8}-\d{4}", metadata["version"])
     assert (folder / "model.txt").exists()
     assert json.loads((folder / "metadata.json").read_text("utf-8")) == metadata
     assert metadata["data_origin"] == "SYNTHETIC"
@@ -200,7 +202,7 @@ def test_a_version_can_be_pinned_and_a_broken_model_is_ignored(
 ) -> None:
     directory, metadata = trained
     assert eta_model.load(directory, metadata["version"]) is not None
-    assert eta_model.load(directory, "20200101-0000-other") is None
+    assert eta_model.load(directory, "20200101-0000") is None
     assert eta_model.load(tmp_path) is None
     (tmp_path / "v1").mkdir()
     (tmp_path / "v1" / "metadata.json").write_text(json.dumps(metadata))

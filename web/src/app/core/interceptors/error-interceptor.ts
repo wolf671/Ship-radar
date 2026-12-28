@@ -1,6 +1,6 @@
 import { HttpContextToken, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { MatSnackBar } from '@angular/material/snack-bar';
+import { MessageService } from '@openng/optimus-ui/api';
 import { tap } from 'rxjs';
 
 /** Set on requests whose failure is shown elsewhere. */
@@ -14,12 +14,12 @@ export function errorMessage(error: HttpErrorResponse): string {
 }
 
 export const errorInterceptor: HttpInterceptorFn = (request, next) => {
-  const snackBar = inject(MatSnackBar);
+  const messages = inject(MessageService);
   return next(request).pipe(
     tap({
       error: (error: unknown) => {
         if (error instanceof HttpErrorResponse && !request.context.get(SILENT)) {
-          snackBar.open(errorMessage(error), 'Close', { duration: 6000 });
+          messages.add({ severity: 'secondary', summary: errorMessage(error), life: 6000 });
         }
       },
     }),

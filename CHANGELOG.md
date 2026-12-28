@@ -4,6 +4,40 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Open Waters AIS: live ships near India, Malacca, Hormuz, Bab el-Mandeb and Suez. Off until `OPENWATERS_CONTACT` is set, `OPENWATERS_TOKEN` is optional.
+- Page "Coverage": ships per area and receiver network, and when they were last heard. `GET /api/v1/coverage`.
+- `GET /api/v1/vessels/map?bbox=` with all ships of an area, and `q` to search in `GET /api/v1/vessels`.
+- Column `position_source` in `vessel`, `vessel_position`, `voyage` and `risk_score`: who heard a `LIVE_OTHER` ship.
+- `scripts/measure-coverage.py`, which counts the ships that Open Waters AIS hears. `docs/COVERAGE.md`.
+- A dark control room as the new look, and a light theme that is remembered. `docs/UI_GUIDE.md`.
+- Search with Ctrl+K for ships, ports and pages. A bell with alerts, and one health dot with details.
+- A dock on the map for the layers and views, filters with a count, and arrows that show the course of ships.
+- Loading, empty and error states with "Try again" on every page.
+- One clock for simulated ships (`SimClock`, `fn_vessel_time()`). Their ETAs, hours to arrival, AIS gaps and implied speeds use it. The vessel panel shows
+  the simulated date and "Simulated clock, 10x speed". API: `remainingNm` and `simulatedClock` in the vessel detail.
+- Port of Suez, with an approximate anchorage and shipping lanes.
+- Sanity tests of distance, speed and ETA for every demo voyage and for recorded real ships.
+
+### Changed
+- `start.bat --live` runs Digitraffic, Open Waters AIS and the simulator together. Simulated ships stay where fewer than 10 live ships are heard.
+- The map loads the ships of the visible area only, and no longer at most 500. Fleet and search ask the server page by page.
+- The reporting views leave out the position, speed and course of ships from Open Waters AIS, because these may not be passed on.
+- Optimus UI replaces Angular Material. Inter and the icons come with the app.
+- The ship panel is now a drawer with the tabs Overview, Why, Voyage and History. "Vessels" is now "Fleet" and "Dashboard" is "Insights". Addresses are the same.
+- A label in the top bar replaces the orange strip about simulated data.
+- A message about a ship that turned HIGH closes after 15 seconds. The bell keeps the alert.
+- The remaining distance is unknown when it would be below the straight line, or when no shipping lane is near. The panel then says "Distance unknown".
+- ETA model `20261226-1049`, with the same errors as before. Versions are `YYYYMMDD-HHMM`, without a Git hash.
+- The note about the model: "Trained on synthetic voyages. Accuracy on real voyages has not been measured. Not for navigation."
+- The migration empties the ETAs and predicted hours of simulated ships that were stored on the old clock.
+
+### Fixed
+- The distance left of simulated ships was divided by `SIM_SPEEDUP`: 312 nm instead of 3,121 nm.
+- The distance left of live ships could be a few nautical miles below the straight line to the port.
+- "Average predicted delay" was -521 hours with live ships. Old ETAs that crews never updated were read as months ahead. They now count as
+  unknown, for the delay and for the ETA model, which they misled too: 140 hours instead of 3 for a ship 10 nm from its port.
+
 ## [1.0.0] - 2026-12-26
 
 ### Added

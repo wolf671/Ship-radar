@@ -1,25 +1,32 @@
 form {
-  align-items: baseline;
   display: flex;
-  gap: 12px;
+  gap: 8px;
+  margin-bottom: 12px;
 }
 
-mat-form-field {
+.field {
   flex: 1;
+  min-width: 0;
+}
+
+.button {
+  flex: none;
+}
+
+.answer {
+  margin-top: 24px;
 }
 
 h3 {
-  font: var(--mat-sys-title-large);
-  margin: 24px 0 0;
+  margin-top: 0;
 }
 
 h4 {
-  font: var(--mat-sys-title-small);
-  margin: 16px 0 4px;
+  margin-top: 16px;
 }
 
 .chart {
-  font: var(--mat-sys-body-small);
+  font: var(--font-small);
   list-style: none;
   margin: 0 0 16px;
   padding: 0;
@@ -28,7 +35,7 @@ h4 {
     align-items: center;
     display: grid;
     gap: 8px;
-    grid-template-columns: minmax(6rem, 14rem) 1fr 4rem;
+    grid-template-columns: minmax(5rem, 30%) 1fr 4rem;
     padding: 2px 0;
   }
 }
@@ -38,37 +45,19 @@ h4 {
 }
 
 .bar span {
-  background: var(--mat-sys-primary);
+  background: var(--accent);
   border-radius: 0 4px 4px 0;
   display: block;
   height: 16px;
 }
 
-.value,
-.number {
+.value {
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
 
-table {
-  border-collapse: collapse;
-  font: var(--mat-sys-body-medium);
-  width: 100%;
-}
-
-th,
-td {
-  border-bottom: 1px solid var(--mat-sys-outline-variant);
-  padding: 8px 12px;
-}
-
-th:not(.number),
-td:not(.number) {
-  text-align: left;
-}
-
 details {
-  margin: 16px 0;
+  margin-top: 16px;
 }
 
 summary {
@@ -76,9 +65,10 @@ summary {
 }
 
 pre {
-  background: var(--mat-sys-surface-container);
-  border-radius: 4px;
-  font-size: 0.8rem;
+  background: var(--bg);
+  border-radius: var(--radius-control);
+  font-size: 12px;
+  margin-bottom: 0;
   padding: 12px;
   white-space: pre-wrap;
 }

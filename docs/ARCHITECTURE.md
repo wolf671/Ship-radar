@@ -18,6 +18,7 @@ Status: everything described here exists; see
 flowchart LR
   subgraph Providers
     DT["Digitraffic AIS (live)"]
+    OW["Open Waters AIS (live)"]
     CTX["Weather, news and disaster feeds"]
     RP["data/replay files"]
   end
@@ -37,6 +38,7 @@ flowchart LR
   WEB["web :4200"]
 
   DT --> ING
+  OW --> ING
   CTX --> ING
   RP --> ING
   ING -->|"write with data_origin"| DB
@@ -90,15 +92,27 @@ Backend loads the current state over REST once, then receives changes over MQTT.
 
 If the database is unavailable, the batch goes back into the queue.
 
-**Voyages:** `ingest/destinations.properties` maps destination text to the 12 known ports. Unknown text gives no voyage. A
+**Open Waters AIS:** `OpenWatersProvider` asks for one part of an area after the other. `OpenWatersApi` is the only class that calls the service, so all
+calls share one `CallLimit`. Its positions are stored once per ship and 5 minutes and kept for 72 hours: `JdbcIngestStore.savePerFiveMinutes`.
+`OpenWatersParticulars` asks for the details of a ship when a user opens it. `LiveAreas` counts the live ships per area, and the simulator leaves an
+area with 10 or more to them. Limits and terms: [DATA_SOURCES.md](DATA_SOURCES.md#open-waters-ais).
+
+**Voyages:** `ingest/destinations.properties` maps destination text to the 13 known ports. Unknown text gives no voyage. A
 voyage becomes `ARRIVED` when the vessel is slower than 0.5 knots within 5 km of the port or inside its anchorage, so
 waiting at anchor counts as arrived. A vessel already lying in port when first seen gets no voyage, because its arrival
 time is unknown. A voyage becomes `UNKNOWN` when the destination changes before arrival.
 
-**Simulator:** vessels move `SIM_SPEEDUP` times faster than the speed they report, so use the reported `sog`, not the
-distance between two positions, for anything about speed. Incidents: a slowdown to 3 knots near Bab el-Mandeb, three
-vessels waiting off Nhava Sheva, and a 40-minute AIS gap every 2 hours. It fills in the last 6 hours at the start, so all of
-them are visible at once and a slowdown has a mean speed to compare with. `SimulatedIncidents` adds made-up signals (storm,
+**Simulator:** speeds and distances are those of real ships. Only the clock of the simulated vessels (`SimClock`) runs
+`SIM_SPEEDUP` times faster, which is why they move faster on the map.
+- **On the simulated clock:** ETAs, hours to arrival, AIS gaps, the "last 3 and 6 hours" of a vessel, and the implied speed.
+- **In real time:** the stored timestamps of positions, scores and arrivals.
+- `app_config` keeps the start of the clock (`sim.clock`), so a restart does not set it back. `fn_vessel_time(origin, time)` is the
+  same formula in the database, for the views. For all other origins it returns the time unchanged.
+- After `SIM_SPEEDUP` changes, the clock continues from the same moment. Older records are then read with the new speed.
+
+Incidents, on the simulated clock: a slowdown to 3 knots near Bab el-Mandeb, three vessels waiting off Nhava Sheva, and a
+40-minute AIS gap every 2 hours. The simulator fills in the last 6 real hours at the start, so all of them are visible at once and
+a slowdown has a mean speed to compare with. `SimulatedIncidents` adds made-up signals (storm,
 cyclone, closure, news) at both places. They are marked `SIMULATED` and count only for simulated vessels.
 
 ## Running locally
@@ -145,8 +159,8 @@ running API.
 - **Indexes** (`congestionIdx`, `riskIdx`) are the severity of the newest `signal_event` that is valid now.
 - **Errors** are problem details from `ApiExceptionHandler`. Unexpected ones are logged and hide their cause.
 - **Stream:** `StreamPublisher` collects changed vessels from `PositionsUpdated` and new rows in `risk_score`, and sends
-  them every 2 seconds. A vessel raises an alert when its new score is `HIGH` and its previous one was not. web shows the newest alert
-  on every page until it is closed.
+  them every 2 seconds. A vessel raises an alert when its new score is `HIGH` and its previous one was not. web shows a new alert
+  on every page for 15 seconds, and the bell in the top bar keeps the list until the page is closed.
 - **Clients:** `StreamHub` gives each client its own queue and virtual thread. When 16 events are waiting, that client is
   closed and the others are not affected. A closed browser is noticed at the second write after it left.
 
@@ -154,12 +168,15 @@ A page should open the stream first and then load the snapshot, so it misses not
 
 ## Web app
 
-- **Vessels:** `VesselStore` merges the snapshot from `/vessels` with the stream. It loads the snapshot again when the
-  stream reconnects or a vessel appears that has no name yet, at most every 30 seconds.
+- **Look:** Optimus UI with our own tokens, see [UI_GUIDE.md](UI_GUIDE.md). `core/layout` holds the top bar, the dock, the search and the data label,
+  `core/theme` the themes, and `shared/ui` the parts that pages share.
+- **Vessels:** `VesselStore` asks `/vessels/map` for the ships of the visible area, with half as much room again on every side, and merges them with
+  the stream. It loads another area when the map leaves this one or zooms far in, and the same area again when the stream reconnects or a vessel
+  appears that has no name yet, at most every 30 seconds. There is no limit on the number of ships.
 - **Stream:** `SseService` reconnects after an error, or after 40 seconds without an event (backend sends a heartbeat every
   15), and waits 2 to 30 seconds in between.
 - **Map style:** the page starts with the bundled map (Natural Earth land). Unless `DEMO_MODE=offline`, it then asks for
-  the OpenFreeMap style and tile index, and switches when both arrive within 5 seconds. It does not try again until the
+  the OpenFreeMap style, the tile index and one tile, and switches when all arrive within 5 seconds. Both maps get the colours of the theme. It does not try again until the
   page is reloaded.
 - **Map data:** only `MapView` talks to MapLibre. It draws vessels at most once per second. The build does not bundle
   MapLibre's worker, so `angular.json` copies it to `/assets`, and nginx serves `.mjs` as JavaScript.
@@ -216,7 +233,7 @@ that `ETA_MODEL_VERSION` names. See [RISK_MODEL.md](RISK_MODEL.md#predicted-arri
 | Value | Meaning | Badge |
 |---|---|---|
 | `LIVE_DIGITRAFFIC` | Received live from Digitraffic | none |
-| `LIVE_OTHER` | Received live from any other provider, such as weather or news | none |
+| `LIVE_OTHER` | Received live from any other provider, such as Open Waters AIS, weather or news | none |
 | `PAID_TRIAL` | Real data from a commercial provider's trial | yes |
 | `REPLAY` | Real data recorded earlier and played back | yes |
 | `SIMULATED` | Produced by a scenario simulator | yes |
@@ -231,7 +248,8 @@ that `ETA_MODEL_VERSION` names. See [RISK_MODEL.md](RISK_MODEL.md#predicted-arri
 4. ml requests carry no origin, because it must not affect a score. Backend matches results by `mmsi` and re-attaches it.
 5. A model trained on synthetic data says so in `GET /v1/model/info` (`training_data_origins`).
 6. A `LIVE_OTHER` record also stores the provider name in its own column, so the source can be credited and traced.
-   Tables without such a column (`vessel`, `vessel_position`, `voyage`, `risk_score`, `model_registry`) do not allow it.
+   In `vessel`, `vessel_position`, `voyage` and `risk_score` that is `position_source`. Tables without such a column (`model_registry`) do not
+   allow it. An alert is a change between two rows of `risk_score`, so it has the source of its score.
 7. Reference data (`port`, `anchorage`, `chokepoint`, `sea_route`) has a `source` column instead. Operational tables (`app_config`,
    `data_source_status`, `audit_log`) have neither.
 

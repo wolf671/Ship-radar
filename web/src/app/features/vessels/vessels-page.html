@@ -1,49 +1,53 @@
-<h2>Vessels</h2>
-@if (store.vessels().length > 0) {
-  <div class="table-scroll">
-    <table mat-table [dataSource]="rows()" [trackBy]="byMmsi" aria-label="Vessels">
-      <ng-container matColumnDef="name">
-        <th mat-header-cell *matHeaderCellDef>Name</th>
-        <td mat-cell *matCellDef="let v">
-          <a routerLink="/" [queryParams]="{ mmsi: v.mmsi }">{{ v.name ?? 'Unnamed vessel' }}</a>
-        </td>
-      </ng-container>
-      <ng-container matColumnDef="mmsi">
-        <th mat-header-cell *matHeaderCellDef>MMSI</th>
-        <td mat-cell *matCellDef="let v">{{ v.mmsi }}</td>
-      </ng-container>
-      <ng-container matColumnDef="risk">
-        <th mat-header-cell *matHeaderCellDef>Risk</th>
-        <td mat-cell *matCellDef="let v"><app-risk-badge [level]="v.riskLevel" /></td>
-      </ng-container>
-      <ng-container matColumnDef="origin">
-        <th mat-header-cell *matHeaderCellDef>Origin</th>
-        <td mat-cell *matCellDef="let v"><app-origin-badge [origin]="v.dataOrigin" /></td>
-      </ng-container>
-      <ng-container matColumnDef="speed">
-        <th mat-header-cell *matHeaderCellDef>Speed</th>
-        <td mat-cell *matCellDef="let v">{{ v.sog | knots }}</td>
-      </ng-container>
-      <ng-container matColumnDef="length">
-        <th mat-header-cell *matHeaderCellDef>Length</th>
-        <td mat-cell *matCellDef="let v">{{ v.lengthM ? v.lengthM + ' m' : '–' }}</td>
-      </ng-container>
-      <tr mat-header-row *matHeaderRowDef="columns"></tr>
-      <tr mat-row *matRowDef="let row; columns: columns"></tr>
+<h2>Fleet</h2>
+<p class="lead">Every ship seen in the last 24 hours. A name opens the ship on the map.</p>
+@if (rows().length > 0) {
+  <div class="panel card table-scroll">
+    <table class="table" aria-label="Ships">
+      <thead>
+        <tr>
+          <th scope="col">Name</th>
+          <th scope="col">Risk</th>
+          <th scope="col">Origin</th>
+          <th scope="col">MMSI</th>
+          <th scope="col" class="number">Speed</th>
+          <th scope="col" class="number">Length</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (ship of rows(); track ship.mmsi) {
+          <tr>
+            <td>
+              <a routerLink="/" [queryParams]="{ mmsi: ship.mmsi }">{{
+                ship.name ?? 'Unnamed ship'
+              }}</a>
+            </td>
+            <td><app-risk-badge [level]="ship.risk?.riskLevel ?? null" /></td>
+            <td><app-origin-badge [origin]="ship.dataOrigin" /></td>
+            <td>{{ ship.mmsi }}</td>
+            <td class="number">{{ ship.position?.sog | knots }}</td>
+            <td class="number">{{ ship.lengthM ? ship.lengthM + ' m' : '–' }}</td>
+          </tr>
+        }
+      </tbody>
     </table>
   </div>
-  <mat-paginator
-    [length]="store.vessels().length"
-    [pageSize]="pageSize"
-    [pageIndex]="page()"
-    [hidePageSize]="true"
-    (page)="page.set($event.pageIndex)"
-    aria-label="Page of vessels"
+  <app-pager
+    label="Pages of ships"
+    [total]="ships()?.total ?? 0"
+    [size]="pageSize"
+    [(page)]="page"
   />
-} @else if (store.failed()) {
-  <app-empty-state title="Vessels could not be loaded">Check that backend is running.</app-empty-state>
-} @else if (store.loaded()) {
-  <app-empty-state title="No vessels">Nothing was seen in the last 24 hours.</app-empty-state>
 } @else {
-  <app-loading />
+  <div class="panel card">
+    @if (resource.error()) {
+      <app-error-state what="Ships" (retry)="resource.reload()" />
+    } @else if (ships()) {
+      <app-empty-state title="No ships yet">
+        They appear when the data source sends positions.
+        <a routerLink="/dashboard" fragment="sources">See the data sources</a>
+      </app-empty-state>
+    } @else {
+      <app-loading />
+    }
+  </div>
 }

@@ -1,12 +1,13 @@
+import { ViewportScroller } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ActivatedRoute, provideRouter } from '@angular/router';
+import { afterEach, beforeEach, describe, expect, it, MockInstance, vi } from 'vitest';
 import { CongestionDay, DelayGroup, EtaAccuracy, LateShip, PortRisk } from '../../core/api/models';
 import { delayChart, originText, portsChart, trendChart } from './charts';
 import { DashboardPage } from './dashboard-page';
-import echarts from './echarts';
+import echarts from '../../shared/echarts';
 import { EtaAccuracyCard } from './eta-accuracy-card';
 
 const port = (locode: string, name: string, changes: Partial<PortRisk> = {}): PortRisk => ({
@@ -66,6 +67,7 @@ const ACCURACY: EtaAccuracy = {
 };
 
 describe('DashboardPage', () => {
+  let scrollTo: MockInstance;
   let fixture: ComponentFixture<DashboardPage>;
   let http: HttpTestingController;
   const element = () => fixture.nativeElement as HTMLElement;
@@ -90,8 +92,14 @@ describe('DashboardPage', () => {
       },
     );
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: { snapshot: { fragment: 'accuracy' } } },
+      ],
     });
+    scrollTo = vi.spyOn(TestBed.inject(ViewportScroller), 'scrollToAnchor').mockReturnValue();
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(DashboardPage);
     fixture.detectChanges();
@@ -128,6 +136,10 @@ describe('DashboardPage', () => {
     vi.unstubAllGlobals();
   });
 
+  it('goes to the linked section once, when the charts above it are there', async () => {
+    await vi.waitFor(() => expect(scrollTo).toHaveBeenCalledExactlyOnceWith('accuracy'));
+  });
+
   it('shows the figures with their origin and the limits of the model', () => {
     expect(text()).toMatch(/Ships tracked ?12 ?SIMULATED/);
     expect(text()).toMatch(/High risk ?1/);
@@ -149,6 +161,7 @@ describe('DashboardPage', () => {
     // A name from a ship is text, never markup
     expect(link.textContent).toBe('<b>SIM NORDIC LIGHT</b>');
     expect(text()).toContain('26 Dec, 21:30 UTC');
+    expect(text()).toContain('Times of simulated ships are on their simulated clock.');
   });
 
   it('shows the late ships and the trend of the port that was clicked', async () => {

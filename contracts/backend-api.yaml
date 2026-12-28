@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Ship Risk Radar Backend API
-  version: 0.7.0
+  version: 0.8.0
   description: |
     Endpoints for the web app. Anything marked `x-planned` is not built yet, and is refined in the phase that builds it.
     `ContractTest` in backend compares everything else with the running API.
@@ -120,6 +120,13 @@ paths:
               type: number
           style: form
           explode: false
+        - name: q
+          in: query
+          description: A part of the name, or the start of the MMSI
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 50
         - name: origin
           in: query
           schema:
@@ -160,11 +167,61 @@ paths:
         '400':
           $ref: '#/components/responses/BadRequest'
 
+  /api/v1/vessels/map:
+    get:
+      tags: [vessels]
+      operationId: listVesselsForMap
+      summary: Every vessel in an area that was seen in the last 24 hours, with only what the map draws
+      description: |
+        Not paged. Above 20,000 vessels, those with the lowest risk are left out. A simulated vessel is left out when it has
+        been silent for an hour, because live ships have taken its place.
+      parameters:
+        - name: bbox
+          in: query
+          description: minLon,minLat,maxLon,maxLat in degrees. minLon above maxLon crosses the 180 degree meridian.
+          schema:
+            type: array
+            minItems: 4
+            maxItems: 4
+            items:
+              type: number
+          style: form
+          explode: false
+      responses:
+        '200':
+          description: Vessels, highest risk first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MapVessel'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /api/v1/coverage:
+    get:
+      tags: [vessels]
+      operationId: getCoverage
+      summary: Live ships per area and source, heard in the last 30 minutes
+      responses:
+        '200':
+          description: One entry per area, in a fixed order
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CoverageArea'
+
   /api/v1/vessels/{mmsi}:
     get:
       tags: [vessels]
       operationId: getVessel
       summary: Vessel detail with its latest risk
+      description: |
+        For a `LIVE_OTHER` vessel, backend first asks Open Waters AIS for destination, ETA and particulars, at most once in 24
+        hours and for at most 3 seconds.
       parameters:
         - $ref: '#/components/parameters/Mmsi'
       responses:
@@ -186,7 +243,7 @@ paths:
         - $ref: '#/components/parameters/Mmsi'
         - name: hours
           in: query
-          description: How far back to look. Positions are kept for 48 hours.
+          description: How far back to look. Positions are kept for 48 hours, those of `LIVE_OTHER` for 72 hours with one per 5 minutes.
           schema:
             type: integer
             minimum: 1
@@ -686,7 +743,7 @@ paths:
         - `alert`: `Alert`, when a new score is `HIGH` and the previous score of that vessel was not
         - `heartbeat`: empty object, on connect and then every 15 seconds
 
-        Missed events are not replayed. After a reconnect, reload the snapshot from `/api/v1/vessels`. The server closes
+        Missed events are not replayed. After a reconnect, reload the snapshot from `/api/v1/vessels/map`. The server closes
         a stream that cannot keep up. At most 50 streams can be open.
       responses:
         '200':
@@ -793,7 +850,7 @@ components:
 
     Position:
       type: object
-      required: [ts, lat, lon, sog, cog, navStatus, dataOrigin]
+      required: [ts, lat, lon, sog, cog, navStatus, source, dataOrigin]
       properties:
         ts:
           type: string
@@ -810,6 +867,81 @@ components:
           description: Degrees
         navStatus:
           type: [integer, 'null']
+        source:
+          type: [string, 'null']
+          description: Who heard the ship, when the position came through Open Waters AIS. Null for every other origin
+          examples: [aishub]
+        dataOrigin:
+          $ref: '#/components/schemas/DataOrigin'
+
+    MapVessel:
+      type: object
+      required: [mmsi, name, lengthM, lat, lon, sog, cog, riskLevel, riskScore, dataOrigin]
+      properties:
+        mmsi:
+          $ref: '#/components/schemas/Mmsi'
+        name:
+          type: [string, 'null']
+        lengthM:
+          type: [number, 'null']
+        lat:
+          type: number
+        lon:
+          type: number
+        sog:
+          type: [number, 'null']
+          description: Knots
+        cog:
+          type: [number, 'null']
+          description: Degrees
+        riskLevel:
+          oneOf:
+            - $ref: '#/components/schemas/RiskLevel'
+            - type: 'null'
+        riskScore:
+          type: [number, 'null']
+        dataOrigin:
+          $ref: '#/components/schemas/DataOrigin'
+
+    CoverageArea:
+      type: object
+      required: [id, name, bbox, ships, simulatedShips, sources, lastUpdate]
+      properties:
+        id:
+          type: string
+          examples: [malacca]
+        name:
+          type: string
+        bbox:
+          type: array
+          description: minLon,minLat,maxLon,maxLat in degrees
+          items:
+            type: number
+        ships:
+          type: integer
+          description: Live ships. Each one counts once, under the source of its latest position
+        simulatedShips:
+          type: integer
+          description: Simulated ships shown in the area. They are not in `ships`
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/CoverageSource'
+        lastUpdate:
+          type: [string, 'null']
+          format: date-time
+          description: The latest live position of the last 24 hours. Null without one
+
+    CoverageSource:
+      type: object
+      required: [source, ships, dataOrigin]
+      properties:
+        source:
+          type: string
+          description: "`digitraffic`, or who heard the ships for Open Waters AIS"
+          examples: [aishub]
+        ships:
+          type: integer
         dataOrigin:
           $ref: '#/components/schemas/DataOrigin'
 
@@ -881,7 +1013,7 @@ components:
           type: string
         etaHours:
           type: [number, 'null']
-          description: Hours to arrival. From the ETA model when `scorer` is `ML`, otherwise from distance and mean speed
+          description: Hours to arrival, simulated ones for simulated vessels. From the ETA model when `scorer` is `ML`, otherwise from distance and mean speed
         delayHours:
           type: [number, 'null']
           description: Hours after the reported ETA. Negative means early
@@ -937,7 +1069,17 @@ components:
       allOf:
         - $ref: '#/components/schemas/VesselSummary'
         - type: object
-          required: [imo, callSign, widthM, draughtM, destination, destLocode, reportedEta, predictedEta]
+          required:
+            - imo
+            - callSign
+            - widthM
+            - draughtM
+            - destination
+            - destLocode
+            - remainingNm
+            - simulatedClock
+            - reportedEta
+            - predictedEta
           properties:
             imo:
               type: [integer, 'null']
@@ -953,13 +1095,37 @@ components:
             destLocode:
               type: [string, 'null']
               description: Port of the current voyage. Null after arrival, or when the destination is not a known port
+            remainingNm:
+              type: [number, 'null']
+              description: Nautical miles left to the destination along the sea route, from the latest score. Null when unknown
+            simulatedClock:
+              description: Null for real vessels
+              oneOf:
+                - $ref: '#/components/schemas/SimulatedClock'
+                - type: 'null'
             reportedEta:
               type: [string, 'null']
               format: date-time
+              description: On the simulated clock for simulated vessels
             predictedEta:
               type: [string, 'null']
               format: date-time
-              description: Our own estimate for the current voyage, from the latest score. `risk.scorer` says how it was made
+              description: |
+                Our own estimate for the current voyage, from the latest score. `risk.scorer` says how it was made. On the
+                simulated clock for simulated vessels.
+
+    SimulatedClock:
+      type: object
+      description: The clock of the simulated vessels. Their ETAs are on it, the timestamps of positions and scores are real
+      required: [time, speedup]
+      properties:
+        time:
+          type: string
+          format: date-time
+          description: What it shows now
+        speedup:
+          type: integer
+          description: How much faster it runs than the real one
 
     TrackFeature:
       type: object
@@ -1239,6 +1405,7 @@ components:
         reportedEta:
           type: [string, 'null']
           format: date-time
+          description: On the simulated clock when `dataOrigin` is `SIMULATED`, like `predictedEta`
         predictedEta:
           type: [string, 'null']
           format: date-time
@@ -1475,14 +1642,14 @@ components:
         demoMode:
           type: string
           description: |
-            The `DEMO_MODE` setting. `auto` or `offline`. With `offline` the web app uses only its bundled map.
+            The `DEMO_MODE` setting: `auto`, `live` or `offline`. With `offline` the web app uses only its bundled map.
             `providers` says where the data comes from.
         activeScorer:
           x-planned: true
           $ref: '#/components/schemas/Scorer'
         providers:
           type: array
-          description: Vessel data providers selected with `AIS_PROVIDER`
+          description: Vessel data providers selected with `AIS_PROVIDER`, or all live ones and the simulator with `DEMO_MODE=live`
           items:
             $ref: '#/components/schemas/ProviderStatus'
         dataSources:

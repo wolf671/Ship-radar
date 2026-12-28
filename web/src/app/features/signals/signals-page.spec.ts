@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Signal } from '../../core/api/models';
 import { creditedSources, sourceState } from '../../shared/signals';
@@ -24,7 +25,7 @@ describe('signals', () => {
 
   beforeEach(() =>
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     }),
   );
 
@@ -38,8 +39,7 @@ describe('signals', () => {
         dataOrigin: 'REPLAY',
       }),
     ]);
-    expect(text()).toMatch(/Chokepoints\s*100%\s*Signal 1\s*hormuz\s*As of Dec 20, 2026/);
-    expect(text()).toContain('REPLAY');
+    expect(text()).toMatch(/Chokepoints\s*REPLAY\s*Signal 1\s*100%\s*hormuz\s*As of Dec 20, 2026/);
   });
 
   it('shows untrusted titles as text and never links to a script', async () => {
@@ -57,8 +57,8 @@ describe('signals', () => {
 
   it('filters by type', async () => {
     await show([riskSignal(1), riskSignal(2, { type: 'WEATHER' })]);
-    const weather = [...element().querySelectorAll<HTMLElement>('mat-chip-option button')].find(
-      (b) => b.textContent!.includes('Weather'),
+    const weather = [...element().querySelectorAll<HTMLElement>('.chip')].find((b) =>
+      b.textContent!.includes('Weather'),
     )!;
     weather.click();
     await fixture.whenStable();
@@ -70,7 +70,7 @@ describe('signals', () => {
     await show([]);
     expect(text()).toContain('Nothing is valid now');
     TestBed.resetTestingModule().configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     });
     await show([riskSignal(1)], 1500);
     expect(text()).toContain('Only the 1 most severe of 1500');
@@ -87,6 +87,7 @@ describe('signals', () => {
     expect(
       creditedSources([riskSignal(1, { source: 'ais', dataOrigin: 'LIVE_DIGITRAFFIC' })]),
     ).toEqual(['ais']);
+    expect(creditedSources([riskSignal(1, { source: 'ais' })])).toEqual(['ais-openwaters']);
   });
 
   it('puts signals with a position on the map, with their origin', () => {
@@ -96,7 +97,7 @@ describe('signals', () => {
     ]);
     expect(features).toHaveLength(1);
     expect(features[0].geometry.coordinates).toEqual([5, 0]);
-    expect(features[0].properties?.['text']).toBe('Signal 2 (SYNTHETIC)');
+    expect(features[0].properties?.['text']).toBe('News: Signal 2 (SYNTHETIC)');
   });
 
   it('a source is down from an error until the next success', () => {

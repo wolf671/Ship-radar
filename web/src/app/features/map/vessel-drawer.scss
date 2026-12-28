@@ -1,0 +1,112 @@
+:host {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  outline: none;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+header {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  padding: 12px 8px 4px 16px;
+
+  div {
+    flex: 1;
+    min-width: 0;
+  }
+
+  h2 {
+    font: var(--font-title);
+    margin: 0;
+  }
+
+  p {
+    align-items: center;
+    color: var(--muted);
+    display: flex;
+    flex-wrap: wrap;
+    font: var(--font-small);
+    gap: 4px 8px;
+    margin: 4px 0;
+  }
+}
+
+app-loading {
+  padding: 0 16px;
+}
+
+/* The panel below the tabs is the only part that scrolls */
+p-tabs {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+p-tablist {
+  flex: none;
+}
+
+p-tab {
+  flex: 1;
+  font: 600 13px/1.4 var(--font);
+  justify-content: center;
+  padding: 10px 4px;
+}
+
+p-tabpanels {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  padding: 16px;
+  scrollbar-gutter: stable;
+}
+
+/* The same look in every tab */
+:host ::ng-deep {
+  h3 {
+    font: var(--font-strong);
+    margin: 20px 0 8px;
+  }
+
+  p-tabpanel > * > h3:first-child {
+    margin-top: 0;
+  }
+
+  ul,
+  ol {
+    margin: 0;
+    padding-left: 20px;
+  }
+
+  .facts {
+    border-top: 1px solid var(--border);
+    display: grid;
+    gap: 8px 12px;
+    grid-template-columns: 112px minmax(0, 1fr);
+    margin: 12px 0 0;
+    padding-top: 12px;
+  }
+
+  dt,
+  .facts small {
+    color: var(--muted);
+  }
+
+  .facts small {
+    display: block;
+  }
+
+  dd {
+    font-variant-numeric: tabular-nums;
+    margin: 0;
+  }
+
+  .note {
+    color: var(--muted);
+    font: var(--font-small);
+  }
+}

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds and starts Ship Risk Radar, waits until it is healthy and opens the browser. Safe to run again.
 #   --offline  the demo without internet: made-up and recorded data, in a database of its own that starts empty every time
-#   --live     live ships around Finland and live risk signals
+#   --live     live ships around Finland, India and the main chokepoints, and live risk signals
 # Without either, .env decides. Works with the bash 3.2 of macOS. Set NO_BROWSER=1 to skip opening the browser.
 set -u
 cd "$(dirname "$0")" || exit 1
@@ -67,7 +67,7 @@ if [ -n "$offline" ]; then
   export DEMO_MODE=offline AIS_PROVIDER=simulator,replay LLM_PROVIDER=none DB_VOLUME=demo-data
   step 'Mode: offline demo. Simulated and recorded data only'
 elif [ -n "$live" ]; then
-  export DEMO_MODE=auto AIS_PROVIDER=digitraffic
+  export DEMO_MODE=live
   step 'Mode: live data. Needs internet'
 else
   step 'Mode: as set in .env'

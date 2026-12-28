@@ -108,7 +108,7 @@ class ReportsTest {
 
     @Test
     void portsAtRiskNamesEveryOriginAndIgnoresOldCounts() throws Exception {
-        assertThat(read("ports-at-risk", "$.length()")).isEqualTo(12);
+        assertThat(read("ports-at-risk", "$.length()")).isEqualTo(13);
         assertThat(read("ports-at-risk", "$[0]")).hasToString("{locode=INMUN, name=Mundra, country=IN, shipsTotal=3, shipsHigh=1,"
                 + " shipsMedium=1, avgDelayHours=1.0, waitingNow=4, originMix={LIVE_DIGITRAFFIC=2, SIMULATED=1},"
                 + " dataOrigin=SIMULATED, etaModelOrigin=SYNTHETIC}");
@@ -186,7 +186,8 @@ class ReportsTest {
         // A simulated ship counts from its own voyage, in a record of its own. The voyage of a live ship does not count
         jdbc.sql("UPDATE voyage SET status = 'ARRIVED', actual_arrival = now() - interval '2 hours' WHERE mmsi IN (2, 3)"
                 + " AND status = 'UNDERWAY'").update();
-        prediction(2, 5.5, 10.5, 7, "SYNTHETIC");
+        // 21 minutes before the arrival are 3.5 hours on the simulated clock
+        prediction(2, 2.35, 10.5, 7, "SYNTHETIC");
         assertThat(read("eta-accuracy", "$[*]['hoursBefore','arrivals','modelErrorHours','dataOrigin']")).hasToString(
                 "[{\"hoursBefore\":6,\"arrivals\":2,\"modelErrorHours\":1.0,\"dataOrigin\":\"LIVE_DIGITRAFFIC\"},"
                         + "{\"hoursBefore\":3,\"arrivals\":1,\"modelErrorHours\":7.0,\"dataOrigin\":\"SIMULATED\"}]");

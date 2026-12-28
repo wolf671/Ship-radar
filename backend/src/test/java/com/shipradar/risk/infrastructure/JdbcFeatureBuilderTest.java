@@ -6,12 +6,16 @@ import static org.assertj.core.api.Assertions.within;
 import com.shipradar.DatabaseTest;
 import com.shipradar.common.domain.DataOrigin;
 import com.shipradar.risk.application.FeatureBuilder.Candidate;
+import com.shipradar.risk.application.RiskStore.OriginatedScore;
+import com.shipradar.risk.domain.JavaRuleScorer;
+import com.shipradar.risk.domain.RiskWeights;
 import com.shipradar.risk.domain.VesselFeatures;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -27,6 +31,9 @@ class JdbcFeatureBuilderTest {
 
     @Autowired
     private JdbcFeatureBuilder builder;
+
+    @Autowired
+    private JdbcRiskStore store;
 
     @Autowired
     private JdbcClient jdbc;
@@ -55,6 +62,10 @@ class JdbcFeatureBuilderTest {
                 VALUES (?, ?, ?, ?, 't', ?, ?, ?, ?, now() - interval '1 minute', now() + interval '1 hour', ?::jsonb, ?)
                 """).params(Arrays.asList(type, source, id, severity, lat, lon, locode, chokepoint, payload, origin))
                 .update();
+    }
+
+    private long found() {
+        return builder.candidates().stream().filter(c -> c.features().mmsi() == MMSI).count();
     }
 
     private Candidate only() {
@@ -128,11 +139,33 @@ class JdbcFeatureBuilderTest {
         signal("DISASTER", "s", "2", 0.2, 12.7, 43.3, null, null, null, "LIVE_OTHER");
 
         assertThat(only().features().disasterIdx()).isEqualTo(0.2);
-        assertThat(only().origin()).as("LIVE_OTHER has no provider column here").isEqualTo(DataOrigin.LIVE_DIGITRAFFIC);
+        assertThat(only().origin()).as("a live signal changes nothing").isEqualTo(DataOrigin.LIVE_DIGITRAFFIC);
 
         jdbc.sql("UPDATE vessel_position SET data_origin = 'SIMULATED' WHERE mmsi = " + MMSI).update();
         assertThat(only().features().disasterIdx()).isEqualTo(1);
         assertThat(only().origin()).isEqualTo(DataOrigin.SIMULATED);
+    }
+
+    @Test
+    void shipsFromOpenWatersAreScoredEveryFiveMinutes() {
+        jdbc.sql("INSERT INTO vessel (mmsi, data_origin, position_source) VALUES (?, 'LIVE_OTHER', 'aishub')").param(MMSI).update();
+        jdbc.sql("""
+                INSERT INTO vessel_position (mmsi, ts, lat, lon, data_origin, position_source)
+                VALUES (?, now(), 18, 72, 'LIVE_OTHER', 'aishub')
+                """).param(MMSI).update();
+        Candidate candidate = only();
+        assertThat(candidate.origin()).isEqualTo(DataOrigin.LIVE_OTHER);
+
+        store.save(List.of(new OriginatedScore(JavaRuleScorer.score(candidate.features(), RiskWeights.DEFAULT),
+                candidate.origin(), null)), Instant.now());
+        assertThat(jdbc.sql("SELECT position_source FROM risk_score WHERE mmsi = ?").param(MMSI).query(String.class).single())
+                .isEqualTo("aishub");
+        assertThat(found()).isZero();
+
+        jdbc.sql("UPDATE risk_score SET scored_at = now() - interval '5 minutes' WHERE mmsi = ?").param(MMSI).update();
+        assertThat(found()).isEqualTo(1);
+        jdbc.sql("UPDATE risk_score SET scored_at = now() - interval '73 hours' WHERE mmsi = ?").param(MMSI).update();
+        assertThat(store.deleteOlderThan(Duration.ofDays(7))).isPositive();
     }
 
     @Test
@@ -195,17 +228,68 @@ class JdbcFeatureBuilderTest {
     }
 
     @Test
-    void simulatedVesselsMayMoveFasterThanTheyReport() {
+    void simulatedVesselsAreMeasuredWithTheirOwnClock() {
         vessel(DataOrigin.SIMULATED, "INNSA");
-        // The default speedup is 10: 150 knots on the map, 15 reported
-        position(DataOrigin.SIMULATED, 2, 10, 60, 15.0, 0.0, 0);
-        position(DataOrigin.SIMULATED, 0, 10 + 5.0 / 60, 60, 15.0, 0.0, 0);
+        // 12 hours ahead on the simulated clock
+        jdbc.sql("UPDATE vessel SET reported_eta = fn_vessel_time('SIMULATED', ?) + interval '12 hours' WHERE mmsi = ?")
+                .params(NOW.atOffset(ZoneOffset.UTC), MMSI).update();
+        // The default speedup is 10, so 2 minutes are 20 simulated ones: 5 nm at 15 knots
+        position(DataOrigin.SIMULATED, 2, 17.5, 62, 15.0, 0.0, 0);
+        position(DataOrigin.SIMULATED, 0, 17.5 + 5.0 / 60, 62, 15.0, 0.0, 0);
 
         VesselFeatures f = only().features();
 
         assertThat(f.impliedSpeedKn()).isEqualTo(15, within(0.2));
         assertThat(f.step().distanceJumpNm()).isZero();
-        assertThat(f.remainingNm()).as("about 930 nm on the map").isBetween(85.0, 110.0);
+        assertThat(f.gapMinutes()).isEqualTo(20, within(0.01));
+        assertThat(f.reportedEtaHours()).isEqualTo(12, within(0.01));
+        assertThat(f.remainingNm()).as("never divided by the speedup").isBetween(620.0, 720.0);
+    }
+
+    @Test
+    void anEtaThatTheCrewNeverUpdatedCountsAsUnknown() {
+        assertThat(JdbcFeatureBuilder.currentEta(-24.0, 10.0)).isEqualTo(-24);
+        assertThat(JdbcFeatureBuilder.currentEta(-24.1, 10.0)).isNull();
+        // 80 nm take 10 hours at 8 knots, and a week of waiting may come on top
+        assertThat(JdbcFeatureBuilder.currentEta(178.0, 80.0)).isEqualTo(178);
+        assertThat(JdbcFeatureBuilder.currentEta(178.1, 80.0)).isNull();
+        assertThat(JdbcFeatureBuilder.currentEta(900.0, null)).as("no distance to compare with").isEqualTo(900);
+        assertThat(JdbcFeatureBuilder.currentEta(null, 80.0)).isNull();
+    }
+
+    @Test
+    void anOldEtaDoesNotReachTheScorers() {
+        vessel(DataOrigin.REPLAY, "INNSA");
+        jdbc.sql("UPDATE vessel SET reported_eta = ? WHERE mmsi = ?")
+                .params(NOW.plus(Duration.ofDays(50)).atOffset(ZoneOffset.UTC), MMSI).update();
+        position(DataOrigin.REPLAY, 0, 17.5, 62, 15.0, 0.0, 0);
+
+        assertThat(only().features().remainingNm()).isNotNull();
+        assertThat(only().features().reportedEtaHours()).isNull();
+    }
+
+    @Test
+    void theDistanceIsUnknownFarFromAllLanes() {
+        vessel(DataOrigin.LIVE_DIGITRAFFIC, "LKCMB");
+        position(DataOrigin.LIVE_DIGITRAFFIC, 0, -45, 160, 12.0, 0.0, 0);
+
+        assertThat(only().features().destLocode()).isEqualTo("LKCMB");
+        assertThat(only().features().remainingNm()).isNull();
+        assertThat(only().remainingNm()).isNull();
+    }
+
+    @Test
+    void aShipThatWaitsOffItsPortStillHasADistance() {
+        vessel(DataOrigin.SIMULATED, null);
+        position(DataOrigin.SIMULATED, 0, 18.85, 72.75, 0.1, null, 1);
+        assertThat(only().remainingNm()).as("the destination is not known").isNull();
+
+        jdbc.sql("UPDATE vessel SET destination_raw = 'JNPT' WHERE mmsi = " + MMSI).update();
+        assertThat(only().remainingNm()).as("the straight line is 11.5").isBetween(11.5, 18.0);
+        assertThat(only().features().remainingNm()).as("no voyage, so no prediction").isNull();
+
+        jdbc.sql("UPDATE vessel SET destination_raw = 'COLOMBO' WHERE mmsi = " + MMSI).update();
+        assertThat(only().remainingNm()).as("lies here, but is bound for another port").isNull();
     }
 
     @Test

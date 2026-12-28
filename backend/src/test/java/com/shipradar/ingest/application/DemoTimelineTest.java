@@ -52,10 +52,10 @@ class DemoTimelineTest {
     }
 
     private static DemoTimeline timeline(String dataDir, String mode, String... providers) {
-        IngestProperties ingest = new IngestProperties(List.of(providers), 100, 5, dataDir,
+        IngestProperties ingest = new IngestProperties(List.of(providers), mode, 100, 5, dataDir,
                 new IngestProperties.Simulator(10, 42), new IngestProperties.Replay(1, false),
                 new IngestProperties.Digitraffic("test", URI.create("http://localhost"), URI.create("ws://localhost")),
-                new IngestProperties.Datalastic(""));
+                new IngestProperties.Datalastic(""), new IngestProperties.OpenWaters("", "", URI.create("http://localhost")));
         return new DemoTimeline(ingest, new SystemProperties(mode), new JsonMapper(), event -> { });
     }
 }

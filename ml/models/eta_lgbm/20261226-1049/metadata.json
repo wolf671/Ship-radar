@@ -1,6 +1,6 @@
 {
-  "version": "20261225-1535-6db33e0",
-  "trained_at": "2026-12-25T15:35:10+00:00",
+  "version": "20261226-1049",
+  "trained_at": "2026-12-26T10:49:22+00:00",
   "data_origin": "SYNTHETIC",
   "train_window": [
     "2026-01-03",
@@ -157,6 +157,5 @@
     "verbosity": -1,
     "num_leaves": 63,
     "trees": 613
-  },
-  "uncommitted_changes": true
+  }
 }
