@@ -5,6 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- `START_HERE.md`: how to start the project, for people who have never used Docker or GitHub.
 - Open Waters AIS: live ships near India, Malacca, Hormuz, Bab el-Mandeb and Suez. Off until `OPENWATERS_CONTACT` is set, `OPENWATERS_TOKEN` is optional.
 - Page "Coverage": ships per area and receiver network, and when they were last heard. `GET /api/v1/coverage`.
 - `GET /api/v1/vessels/map?bbox=` with all ships of an area, and `q` to search in `GET /api/v1/vessels`.

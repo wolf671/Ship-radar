@@ -41,6 +41,8 @@ Rules set the score. LightGBM predicts the arrival, and SHAP names the inputs th
 
 ## Quick start
 
+**Never done this before?** Follow [START_HERE.md](START_HERE.md). It explains every step, from installing Docker to opening the map.
+
 ```
 git clone https://github.com/wolf671/Ship-radar.git
 ```
